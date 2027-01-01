@@ -3,6 +3,7 @@
 ## Notes: Exporta progreso de personajes, profesiones, reputaciones, misiones, logros, monedas y estancias a SavedVariables.
 ## Author: Antigravity
 ## Version: 1.0.0
+## IconTexture: Interface\AddOns\WoWProgressTracker\icon
 ## SavedVariables: WoWProgressTrackerDB
 
 WoWProgressTracker.lua

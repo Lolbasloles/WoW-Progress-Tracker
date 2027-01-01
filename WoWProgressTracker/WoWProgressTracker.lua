@@ -6,9 +6,13 @@ local isSpanish = (locale == "esES" or locale == "esMX")
 local L = isSpanish and {
     SAVED = "|cff00ff96[WoWProgressTracker]|r Guardado %s (Nv %d, %d oro). Misiones completadas: %d | Logros de cuenta: %d.",
     RELOAD_HINT = "|cff00ff96[WoWProgressTracker]|r Haz |cffffff00/reload|r o cierra sesion para escribir el archivo SavedVariables en disco.",
+    RELOADING = "|cff00ff96[WoWProgressTracker]|r Recargando interfaz para guardar en disco...",
+    COMBAT_BLOCK = "|cff00ff96[WoWProgressTracker]|r En combate no se puede recargar automaticamente. Haz |cffffff00/reload|r al salir de combate.",
 } or {
     SAVED = "|cff00ff96[WoWProgressTracker]|r Saved %s (Lv %d, %d gold). Completed quests: %d | Account achievements: %d.",
     RELOAD_HINT = "|cff00ff96[WoWProgressTracker]|r Run |cffffff00/reload|r or log out to write the SavedVariables file to disk.",
+    RELOADING = "|cff00ff96[WoWProgressTracker]|r Reloading UI to write data to disk...",
+    COMBAT_BLOCK = "|cff00ff96[WoWProgressTracker]|r Cannot auto-reload during combat. Run |cffffff00/reload|r once combat ends.",
 }
 
 local frame = CreateFrame("Frame")
@@ -508,7 +512,7 @@ local function RunCharacterScan()
     }
 end
 
-local function RunFullScan(verbose)
+local function RunFullScan(verbose, skipReloadHint)
     RunCharacterScan()
     WoWProgressTrackerDB.account = ScanAccountData()
 
@@ -523,7 +527,9 @@ local function RunFullScan(verbose)
             charData.quests.completedCount or 0,
             WoWProgressTrackerDB.account.completedAchievementsCount or 0
         ))
-        print(L.RELOAD_HINT)
+        if not skipReloadHint then
+            print(L.RELOAD_HINT)
+        end
     end
 end
 
@@ -566,6 +572,7 @@ frame:SetScript("OnEvent", function(_, event)
             ScheduleBankScan()
         end
     elseif event == "PLAYER_LOGOUT" then
+        RunCharacterScan()
         WoWProgressTrackerDB = WoWProgressTrackerDB or {}
         local prevBank = WoWProgressTrackerDB.account and WoWProgressTrackerDB.account.warbandBank
         local prevWarbandGold = WoWProgressTrackerDB.account and WoWProgressTrackerDB.account.warbandGold
@@ -578,6 +585,23 @@ end)
 SLASH_WOWPROGRESSTRACKER1 = "/wpt"
 SLASH_WOWPROGRESSTRACKER2 = "/exportar"
 SLASH_WOWPROGRESSTRACKER3 = "/export"
-SlashCmdList["WOWPROGRESSTRACKER"] = function()
-    RunFullScan(true)
+SlashCmdList["WOWPROGRESSTRACKER"] = function(msg)
+    local arg = type(msg) == "string" and msg:match("^%s*(.-)%s*$"):lower() or ""
+    if arg == "noreload" then
+        RunFullScan(true, false)
+        return
+    end
+
+    RunFullScan(true, true)
+    if InCombatLockdown and InCombatLockdown() then
+        print(L.COMBAT_BLOCK)
+        return
+    end
+
+    print(L.RELOADING)
+    if C_UI and C_UI.Reload then
+        C_UI.Reload()
+    elseif ReloadUI then
+        ReloadUI()
+    end
 end

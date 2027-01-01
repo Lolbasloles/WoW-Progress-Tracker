@@ -1,6 +1,6 @@
 # WoWProgressTracker
 
-Addon ligero y 100 % legal para exportar el progreso de tus personajes y cuenta de **World of Warcraft (Retail)** a un archivo de texto plano (`SavedVariables`) que puedes compartir con Antigravity.
+Addon ligero  para exportar el progreso de tus personajes y cuenta de **World of Warcraft (Retail)** a un archivo de texto plano (`SavedVariables`) que puedes compartir con un modelo de IA.
 
 ## Instalación
 
@@ -23,9 +23,9 @@ El archivo generado se guarda en:
 ```
 World of Warcraft\_retail_\WTF\Account\<TU_CUENTA>\SavedVariables\WoWProgressTracker.lua
 ```
-Cuando quieras que revise tu progreso, copia o arrastra ese archivo `WoWProgressTracker.lua` a nuestra conversación (o guárdalo en `C:\Antigravity\WoW-Tracker\`).
+
 
 ## Qué registra exactamente
 
-- **Por personaje:** Nivel, clase, raza, facción, oro, experiencia descansada, ilvl, Modo Guerra, profesiones (y concentración disponible), todas las reputaciones (incluidas las de *Balance of Power*), misiones activas, todas las IDs de misiones completadas, monedas con saldo y bloqueos semanales de bandas/mazmorras.
-- **De cuenta:** Versión del juego, oro total sumado de personajes escaneados, monturas, juguetes y todas las IDs de logros completados (incluido *Mejorando la historia*).
+- **Por personaje:** Nivel, clase, raza, facción, oro, experiencia descansada, ilvl, Modo Guerra, profesiones (y concentración disponible), todas las reputaciones, misiones activas, todas las IDs de misiones completadas, monedas con saldo y bloqueos semanales de bandas/mazmorras.
+- **De cuenta:** Versión del juego, oro total sumado de personajes escaneados, monturas, juguetes y todas las IDs de logros completados.

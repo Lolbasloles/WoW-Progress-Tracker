@@ -1,0 +1,7 @@
+# Ignorar archivos de SavedVariables o exportaciones de personajes
+SavedVariables/
+*.lua.bak
+*SavedVariables*
+*export*.lua
+.DS_Store
+Thumbs.db

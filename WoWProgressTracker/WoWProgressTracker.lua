@@ -1,6 +1,16 @@
 local ADDON_NAME = ...
 WoWProgressTrackerDB = WoWProgressTrackerDB or {}
 
+local locale = GetLocale()
+local isSpanish = (locale == "esES" or locale == "esMX")
+local L = isSpanish and {
+    SAVED = "|cff00ff96[WoWProgressTracker]|r Guardado %s (Nv %d, %d oro). Misiones completadas: %d | Logros de cuenta: %d.",
+    RELOAD_HINT = "|cff00ff96[WoWProgressTracker]|r Haz |cffffff00/reload|r o cierra sesion para escribir el archivo SavedVariables en disco.",
+} or {
+    SAVED = "|cff00ff96[WoWProgressTracker]|r Saved %s (Lv %d, %d gold). Completed quests: %d | Account achievements: %d.",
+    RELOAD_HINT = "|cff00ff96[WoWProgressTracker]|r Run |cffffff00/reload|r or log out to write the SavedVariables file to disk.",
+}
+
 local frame = CreateFrame("Frame")
 local scanPending = false
 
@@ -506,14 +516,14 @@ local function RunFullScan(verbose)
         local charKey = GetCharKey()
         local charData = WoWProgressTrackerDB.characters[charKey]
         print(string.format(
-            "|cff00ff96[WoWProgressTracker]|r Guardado %s (Nv %d, %d oro). Misiones completadas: %d | Logros de cuenta: %d.",
+            L.SAVED,
             charKey,
             charData.basic.level or 0,
             charData.basic.gold or 0,
             charData.quests.completedCount or 0,
             WoWProgressTrackerDB.account.completedAchievementsCount or 0
         ))
-        print("|cff00ff96[WoWProgressTracker]|r Haz |cffffff00/reload|r o cierra sesion para escribir el archivo SavedVariables en disco.")
+        print(L.RELOAD_HINT)
     end
 end
 
@@ -567,6 +577,7 @@ end)
 
 SLASH_WOWPROGRESSTRACKER1 = "/wpt"
 SLASH_WOWPROGRESSTRACKER2 = "/exportar"
+SLASH_WOWPROGRESSTRACKER3 = "/export"
 SlashCmdList["WOWPROGRESSTRACKER"] = function()
     RunFullScan(true)
 end

@@ -1,6 +1,8 @@
 ## Interface: 120107, 120001, 110207, 110100, 110007
 ## Title: WoW Progress Tracker (Export)
-## Notes: Exporta progreso de personajes, profesiones, reputaciones, misiones, logros, monedas y estancias a SavedVariables.
+## Notes: Exports character progress, professions, reputations, quests, achievements, currencies, instances, and banks to SavedVariables.
+## Notes-esES: Exporta el progreso de personajes, profesiones, reputaciones, misiones, logros, monedas, estancias y bancos a SavedVariables.
+## Notes-esMX: Exporta el progreso de personajes, profesiones, reputaciones, misiones, logros, monedas, estancias y bancos a SavedVariables.
 ## Author: Antigravity
 ## Version: 1.0.0
 ## IconTexture: Interface\AddOns\WoWProgressTracker\icon

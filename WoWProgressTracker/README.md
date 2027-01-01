@@ -1,31 +1,30 @@
 # WoWProgressTracker
 
-Addon ligero  para exportar el progreso de tus personajes y cuenta de **World of Warcraft (Retail)** a un archivo de texto plano (`SavedVariables`) que puedes compartir con un modelo de IA.
+Lightweight addon to export your character and account progress from **World of Warcraft (Retail)** to a plain text file (`SavedVariables`) that you can share with an AI model.
 
-## Instalación
+## Installation
 
-1. Copia la carpeta **`WoWProgressTracker`** completa dentro de tu directorio de addons de WoW:
+1. Copy the entire **`WoWProgressTracker`** folder into your WoW addons directory:
    ```
    C:\Program Files (x86)\World of Warcraft\_retail_\Interface\AddOns\WoWProgressTracker
    ```
-   *(Ajusta la ruta si tienes el juego instalado en otro disco).*
-2. Al entrar al juego, asegúrate de que **WoW Progress Tracker (Export)** aparece activado en **Accesorios**.
+   *(Adjust the path if your game is installed on a different drive).*
+2. When launching the game, make sure **WoW Progress Tracker (Export)** is enabled under **AddOns**.
 
-## Cómo usarlo
+## How to Use
 
-1. Entra al juego con cada personaje que quieras registrar (basta con entrar unos segundos).
-2. El addon guarda automáticamente los datos al entrar y al salir, o puedes forzarlo escribiendo **`/wpt`** o **`/exportar`** en el chat.
-3. Haz **`/reload`** (o desconecta/cierra el juego) para que WoW escriba los datos en el disco duro.
+1. Log in with each character you want to track (a few seconds is enough).
+2. The addon automatically saves data on login, when opening your bank, and on logout, or you can trigger it manually by typing **`/wpt`** or **`/exportar`** in chat.
+3. Run **`/reload`** (or log out / exit the game) so WoW writes the data to disk.
 
-## Dónde está el archivo con tus datos
+## Where the Data File Is Located
 
-El archivo generado se guarda en:
+The generated file is saved at:
 ```
-World of Warcraft\_retail_\WTF\Account\<TU_CUENTA>\SavedVariables\WoWProgressTracker.lua
+World of Warcraft\_retail_\WTF\Account\<YOUR_ACCOUNT>\SavedVariables\WoWProgressTracker.lua
 ```
 
+## What It Tracks
 
-## Qué registra exactamente
-
-- **Por personaje:** Nivel, clase, raza, facción, oro, experiencia descansada, ilvl, Modo Guerra, profesiones (y concentración disponible), todas las reputaciones, misiones activas, todas las IDs de misiones completadas, monedas con saldo y bloqueos semanales de bandas/mazmorras.
-- **De cuenta:** Versión del juego, oro total sumado de personajes escaneados, monturas, juguetes y todas las IDs de logros completados.
+- **Per character:** Level, class, race, faction, gold, rested XP, ilvl, War Mode, professions (and available Concentration), all reputations, active quests, all completed quest IDs, currencies with balance, weekly raid/dungeon lockouts, and personal bank items.
+- **Account-wide:** Game version, total gold summed across scanned characters, mounts, toys, all completed achievement IDs, and Warband Bank items and gold.

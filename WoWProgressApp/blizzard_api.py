@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import json
 import os
 import re
+import threading
 import time
 import unicodedata
 import urllib.parse
@@ -56,35 +58,62 @@ def save_config(cfg: dict[str, str]) -> None:
         json.dump(sanitized, fh, indent=2, ensure_ascii=False)
 
 
+def _atomic_write(dest_path: str, data: bytes) -> None:
+    tmp_path = f"{dest_path}.tmp.{threading.get_ident()}"
+    with open(tmp_path, "wb") as fh:
+        fh.write(data)
+    os.replace(tmp_path, dest_path)
+
+
 def slugify_realm(realm: str) -> str:
     """Convert a WoW realm display name (e.g. 'Dun Modr', \"C'Thun\") to Blizzard API slug."""
-    norm = unicodedata.normalize("NFKD", realm).encode("ascii", "ignore").decode("ascii")
-    norm = norm.lower().replace("'", "").replace("’", "")
-    norm = re.sub(r"[^a-z0-9]+", "-", norm).strip("-")
-    return norm
+    pre = realm.strip().replace("’", "").replace("'", "").replace("ß", "ss").replace("ẞ", "ss")
+    norm = unicodedata.normalize("NFKD", pre).encode("ascii", "ignore").decode("ascii").lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", norm).strip("-")
+    if not slug and realm.strip():
+        return urllib.parse.quote(re.sub(r"\s+", "-", realm.strip().lower()))
+    return slug
 
 
 def normalize_char_name(name: str) -> str:
     return name.strip().lower()
 
 
+def _is_valid_image_bytes(raw_bytes: bytes) -> bool:
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            img.verify()
+        return True
+    except Exception:
+        return False
+
+
 def _crop_transparent_render(raw_bytes: bytes, dest_path: str, padding: int = 16) -> bool:
     """Crop empty transparent border from Blizzard main-raw PNGs so the character fills the frame."""
     try:
-        img = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
-        # Threshold alpha slightly so faint shadow specks at edges do not inflate bbox
-        alpha = img.getchannel("A")
-        mask = alpha.point(lambda a: 255 if a > 12 else 0)
-        bbox = mask.getbbox()
-        if bbox:
-            left, top, right, bottom = bbox
-            left = max(0, left - padding)
-            top = max(0, top - padding)
-            right = min(img.width, right + padding)
-            bottom = min(img.height, bottom + padding)
-            img = img.crop((left, top, right, bottom))
-        img.save(dest_path, format="PNG", optimize=True)
-        return True
+        with Image.open(io.BytesIO(raw_bytes)) as src:
+            has_alpha = src.mode in ("RGBA", "LA") or (src.mode == "P" and "transparency" in src.info)
+            if not has_alpha:
+                buf = io.BytesIO()
+                fmt = src.format if src.format in ("JPEG", "PNG", "WEBP") else "PNG"
+                src.save(buf, format=fmt, optimize=True)
+                _atomic_write(dest_path, buf.getvalue())
+                return True
+
+            img = src.convert("RGBA")
+            alpha = img.getchannel("A")
+            mask = alpha.point(lambda a: 255 if a > 12 else 0)
+            bbox = mask.getbbox()
+            if bbox:
+                left = max(0, bbox[0] - padding)
+                top = max(0, bbox[1] - padding)
+                right = min(img.width, bbox[2] + padding)
+                bottom = min(img.height, bbox[3] + padding)
+                img = img.crop((left, top, right, bottom))
+            buf = io.BytesIO()
+            img.save(buf, format="PNG", optimize=True)
+            _atomic_write(dest_path, buf.getvalue())
+            return True
     except Exception:
         return False
 
@@ -95,22 +124,24 @@ def ensure_render_cropped(file_path: str) -> None:
         return
     try:
         with Image.open(file_path) as img:
-            # Uncropped Blizzard main-raw renders are huge (e.g. 1600x1200) with sparse alpha
-            if img.width >= 1200 and img.height >= 900 and img.mode in ("RGBA", "LA", "P"):
-                rgba = img.convert("RGBA")
-                alpha = rgba.getchannel("A")
-                mask = alpha.point(lambda a: 255 if a > 12 else 0)
-                bbox = mask.getbbox()
-                if bbox:
-                    bw = bbox[2] - bbox[0]
-                    bh = bbox[3] - bbox[1]
-                    if bw < img.width * 0.75 or bh < img.height * 0.8:
-                        left = max(0, bbox[0] - 16)
-                        top = max(0, bbox[1] - 16)
-                        right = min(img.width, bbox[2] + 16)
-                        bottom = min(img.height, bbox[3] + 16)
-                        cropped = rgba.crop((left, top, right, bottom))
-                        cropped.save(file_path, format="PNG", optimize=True)
+            if img.width < 1200 or img.height < 900 or img.mode not in ("RGBA", "LA", "P"):
+                return
+            rgba = img.convert("RGBA")
+            alpha = rgba.getchannel("A")
+            mask = alpha.point(lambda a: 255 if a > 12 else 0)
+            bbox = mask.getbbox()
+            if bbox:
+                bw = bbox[2] - bbox[0]
+                bh = bbox[3] - bbox[1]
+                if bw < img.width * 0.75 or bh < img.height * 0.8:
+                    left = max(0, bbox[0] - 16)
+                    top = max(0, bbox[1] - 16)
+                    right = min(img.width, bbox[2] + 16)
+                    bottom = min(img.height, bbox[3] + 16)
+                    cropped = rgba.crop((left, top, right, bottom))
+                    buf = io.BytesIO()
+                    cropped.save(buf, format="PNG", optimize=True)
+                    _atomic_write(file_path, buf.getvalue())
     except Exception:
         pass
 
@@ -127,78 +158,88 @@ class CharacterMediaClient:
     """Fetches and caches WoW character portraits and auto-cropped full-body renders."""
 
     def __init__(self, config: Optional[dict[str, str]] = None) -> None:
-        self.config = config or load_config()
+        self._lock = threading.RLock()
+        self._session = requests.Session()
+        self.config = dict(config) if config else load_config()
         self._token: Optional[str] = None
         self._token_expires_at: float = 0.0
         ensure_app_dirs()
 
     def update_config(self, config: dict[str, str]) -> None:
-        self.config = dict(config)
-        self._token = None
-        self._token_expires_at = 0.0
+        with self._lock:
+            self.config = dict(config)
+            self._token = None
+            self._token_expires_at = 0.0
 
     def has_blizzard_credentials(self) -> bool:
-        return bool(self.config.get("blizzard_client_id") and self.config.get("blizzard_client_secret"))
+        with self._lock:
+            return bool(self.config.get("blizzard_client_id") and self.config.get("blizzard_client_secret"))
 
     def _cache_paths(self, region: str, realm_slug: str, char_name: str) -> tuple[str, str]:
-        safe_key = re.sub(r"[^a-z0-9_-]", "_", f"{region}_{realm_slug}_{char_name.lower()}")
+        lower_name = char_name.strip().lower()
+        safe_key = re.sub(r"[^a-z0-9_-]", "_", f"{region}_{realm_slug}_{lower_name}")
+        if not lower_name.isascii() or not realm_slug.isascii():
+            digest = hashlib.sha1(f"{region}|{realm_slug}|{lower_name}".encode("utf-8")).hexdigest()[:8]
+            safe_key = f"{safe_key}_{digest}"
         return (
             os.path.join(CACHE_DIR, f"{safe_key}_avatar.img"),
             os.path.join(CACHE_DIR, f"{safe_key}_render.img"),
         )
 
     def get_cached_media(self, realm: str, name: str, region: Optional[str] = None) -> MediaResult:
-        reg = (region or self.config.get("region") or "eu").lower()
-        avatar_path, render_path = self._cache_paths(reg, slugify_realm(realm), name)
-        res = MediaResult()
-        if os.path.exists(avatar_path):
-            res.avatar_path = avatar_path
-            res.source = "Caché local"
-        if os.path.exists(render_path):
-            ensure_render_cropped(render_path)
-            res.render_path = render_path
-            res.source = "Caché local"
-        return res
+        with self._lock:
+            reg = (region or self.config.get("region") or "eu").lower()
+            avatar_path, render_path = self._cache_paths(reg, slugify_realm(realm), name)
+            res = MediaResult()
+            if os.path.exists(avatar_path):
+                res.avatar_path = avatar_path
+                res.source = "Caché local"
+            if os.path.exists(render_path):
+                ensure_render_cropped(render_path)
+                res.render_path = render_path
+                res.source = "Caché local"
+            return res
 
     def _get_blizzard_token(self) -> str:
-        if self._token and time.time() < self._token_expires_at - 60:
+        with self._lock:
+            if self._token and time.time() < self._token_expires_at - 60:
+                return self._token
+
+            client_id = self.config.get("blizzard_client_id", "").strip()
+            client_secret = self.config.get("blizzard_client_secret", "").strip()
+            if not client_id or not client_secret:
+                raise RuntimeError("Faltan Client ID / Client Secret de Battle.net.")
+
+            creds = base64.b64encode(f"{client_id}:{client_secret}".encode("utf-8")).decode("ascii")
+            resp = self._session.post(
+                "https://oauth.battle.net/token",
+                headers={
+                    "Authorization": f"Basic {creds}",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                },
+                data={"grant_type": "client_credentials"},
+                timeout=12,
+            )
+            resp.raise_for_status()
+            payload = resp.json()
+            self._token = payload["access_token"]
+            self._token_expires_at = time.time() + int(payload.get("expires_in", 3600))
             return self._token
-
-        client_id = self.config.get("blizzard_client_id", "").strip()
-        client_secret = self.config.get("blizzard_client_secret", "").strip()
-        if not client_id or not client_secret:
-            raise RuntimeError("Faltan Client ID / Client Secret de Battle.net.")
-
-        creds = base64.b64encode(f"{client_id}:{client_secret}".encode("utf-8")).decode("ascii")
-        resp = requests.post(
-            "https://oauth.battle.net/token",
-            headers={
-                "Authorization": f"Basic {creds}",
-                "Content-Type": "application/x-www-form-urlencoded",
-            },
-            data={"grant_type": "client_credentials"},
-            timeout=12,
-        )
-        resp.raise_for_status()
-        payload = resp.json()
-        self._token = payload["access_token"]
-        self._token_expires_at = time.time() + int(payload.get("expires_in", 3600))
-        return self._token
 
     def test_blizzard_credentials(self) -> tuple[bool, str]:
         try:
-            self._token = None
-            self._get_blizzard_token()
+            with self._lock:
+                self._token = None
+                self._get_blizzard_token()
             return True, "Conexión OAuth con Battle.net correcta."
         except Exception as exc:
             return False, f"Error de autenticación Battle.net: {exc}"
 
     def _download_avatar(self, url: str, dest_path: str) -> bool:
         try:
-            resp = requests.get(url, timeout=15)
-            if resp.status_code == 200 and resp.content:
-                with open(dest_path, "wb") as fh:
-                    fh.write(resp.content)
+            resp = self._session.get(url, timeout=15)
+            if resp.status_code == 200 and resp.content and _is_valid_image_bytes(resp.content):
+                _atomic_write(dest_path, resp.content)
                 return True
         except Exception:
             pass
@@ -206,13 +247,9 @@ class CharacterMediaClient:
 
     def _download_render(self, url: str, dest_path: str) -> bool:
         try:
-            resp = requests.get(url, timeout=18)
-            if resp.status_code == 200 and resp.content:
-                if _crop_transparent_render(resp.content, dest_path):
-                    return True
-                with open(dest_path, "wb") as fh:
-                    fh.write(resp.content)
-                return True
+            resp = self._session.get(url, timeout=18)
+            if resp.status_code == 200 and resp.content and _is_valid_image_bytes(resp.content):
+                return _crop_transparent_render(resp.content, dest_path)
         except Exception:
             pass
         return False
@@ -244,7 +281,7 @@ class CharacterMediaClient:
                     f"https://{reg}.api.blizzard.com/profile/wow/character/"
                     f"{realm_slug}/{char_slug}/character-media"
                 )
-                resp = requests.get(
+                resp = self._session.get(
                     url,
                     params={"namespace": f"profile-{reg}", "locale": "es_ES"},
                     headers={"Authorization": f"Bearer {token}"},
@@ -271,7 +308,7 @@ class CharacterMediaClient:
 
         # 2) Public Raider.IO fallback (no API key needed; works for indexed chars)
         try:
-            rio_resp = requests.get(
+            rio_resp = self._session.get(
                 "https://raider.io/api/v1/characters/profile",
                 params={"region": reg, "realm": realm_slug, "name": normalize_char_name(name)},
                 timeout=12,

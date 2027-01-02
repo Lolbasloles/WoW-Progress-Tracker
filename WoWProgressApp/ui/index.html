@@ -32,9 +32,10 @@
       </div>
 
       <nav class="nav-pills" role="tablist">
-        <button class="nav-pill active" data-tab="chars">Personajes</button>
-        <button class="nav-pill" data-tab="banks">Oro y Bancos</button>
-        <button class="nav-pill" data-tab="goals">Progreso y Metas</button>
+        <button class="nav-pill active" role="tab" aria-selected="true" data-tab="chars">Personajes</button>
+        <button class="nav-pill" role="tab" aria-selected="false" data-tab="banks">Oro y Bancos</button>
+        <button class="nav-pill" role="tab" aria-selected="false" data-tab="artifacts">Artefactos de Legion</button>
+        <button class="nav-pill" role="tab" aria-selected="false" data-tab="goals">Progreso y Metas</button>
       </nav>
 
       <div class="top-actions">
@@ -191,7 +192,10 @@
     <main class="main-content" id="tab-banks">
       <div class="banks-layout">
         <div class="panel-box">
-          <h2 class="panel-title">Distribución de Oro</h2>
+          <div class="panel-header-row">
+            <h2 class="panel-title">Distribución de Oro</h2>
+            <span class="gold-text" id="banksTotalGold">—</span>
+          </div>
           <div id="goldBreakdown" class="gold-list"></div>
         </div>
         <div class="panel-box">
@@ -199,54 +203,85 @@
             <h2 class="panel-title">Buscador Global de Bancos</h2>
             <span class="muted" id="globalBankCount">0 objetos</span>
           </div>
-          <input type="text" id="globalBankSearch" class="input mb-12" placeholder="Buscar objeto en todos tus bancos y Banco de Banda Guerrera..." />
+          <div class="field-row mb-12">
+            <input type="text" id="globalBankSearch" class="input" placeholder="Buscar objeto en todos tus bancos y Banco de Banda Guerrera..." />
+            <select id="globalBankOwner" class="select" style="max-width:210px;">
+              <option value="all">Todos los bancos</option>
+              <option value="warband">Solo Banda Guerrera</option>
+            </select>
+          </div>
           <div id="globalBankTable" class="items-list"></div>
         </div>
       </div>
     </main>
 
-    <!-- TAB 3: PROGRESO Y METAS -->
-    <main class="main-content" id="tab-goals">
-      <div class="goals-scroll">
-        <div class="goals-grid" id="goalsContainer"></div>
+    <!-- TAB 3: ARTEFACTOS DE LEGION (SECCION PROPIA) -->
+    <main class="main-content" id="tab-artifacts">
+      <aside class="art-sidebar">
+        <div class="sidebar-controls">
+          <div class="panel-header-row">
+            <h2 class="panel-title">Artefactos (36)</h2>
+            <span class="tag" id="artGlobalProgressBadge">—</span>
+          </div>
+          <input type="text" id="artSearch" class="input" placeholder="Buscar arma, clase, spec o método..." />
+          <div class="filter-row">
+            <select id="artStatusFilter" class="select" style="flex:1;">
+              <option value="all">Estado: Todos</option>
+              <option value="unlocked">Con tintes desbloqueados</option>
+              <option value="pending">Con tintes pendientes</option>
+            </select>
+            <select id="artScopeFilter" class="select" style="flex:1;">
+              <option value="all">Alcance: Todos</option>
+              <option value="account">De cuenta</option>
+              <option value="class">Por clase</option>
+            </select>
+          </div>
+        </div>
+        <div class="art-sidebar-list" id="artSidebarList"></div>
+      </aside>
 
-        <!-- Dedicated Legion Artifacts Section -->
-        <section class="artifacts-section" id="artifactsSection">
-          <div class="artifacts-header">
+      <section class="art-showcase" id="artShowcase">
+        <div class="art-showcase-banner" id="artShowcaseBanner">
+          <div class="art-banner-top">
             <div>
-              <h2 class="artifacts-title">Artefactos de Legion · Colección Completa</h2>
-              <p class="muted artifacts-sub" id="artifactsSummaryText">36 armas artefacto · 5 aspectos por arma (Torre de Magos omitida)</p>
+              <h1 class="art-hero-title" id="artHeroTitle">Artefactos de Legion</h1>
+              <div class="art-hero-sub" id="artHeroSub">Selecciona un arma de la izquierda</div>
+            </div>
+            <div class="art-banner-actions">
+              <span class="art-owner-pill" id="artHeroOwner">—</span>
+              <span class="tag" id="artHeroCount">0 / 20</span>
+              <button class="btn" id="btnPrevArtifact" title="Artefacto anterior">◀</button>
+              <button class="btn" id="btnNextArtifact" title="Siguiente artefacto">▶</button>
+            </div>
+          </div>
+
+          <div class="art-banner-meta">
+            <div class="seg-group" id="artCategoryFilter">
+              <button class="seg active" data-cat="all">Todos (5)</button>
+              <button class="seg" data-cat="classic">Clásico</button>
+              <button class="seg" data-cat="upgraded">Mejorado</button>
+              <button class="seg" data-cat="valorous">Valeroso (BoP)</button>
+              <button class="seg" data-cat="wartorn">Belicoso (JcJ)</button>
+              <button class="seg" data-cat="hidden">Oculto</button>
             </div>
             <div class="artifacts-stats-pills" id="artifactsStatsPills"></div>
           </div>
 
           <div class="artifacts-legend" id="artifactsLegend">
-            <span class="scope-chip scope-class"><strong>Por clase/espec.:</strong> Clásico · Mejorado (tintes 1-3) · Oculto (tinte 1 base)</span>
-            <span class="scope-chip scope-account"><strong>De cuenta (Warband):</strong> Valeroso (Equilibrio de Poder) · Belicoso (JcJ Honor) · Mejorado (tinte 4 Arqueología) · Oculto (tintes 2-4 una vez tengas la base)</span>
+            <span class="scope-chip scope-class"><strong>Por clase:</strong> Clásico · Mejorado (tintes 1-3) · Oculto (tinte 1 base)</span>
+            <span class="scope-chip scope-account"><strong>De cuenta (Warband):</strong> Valeroso (BoP) · Belicoso (JcJ Honor) · Mejorado (tinte 4 Arqueología) · Oculto (tintes 2-4 tras base)</span>
+            <span class="muted" id="artifactsSummaryText">Torre de Magos omitida</span>
           </div>
+        </div>
 
-          <div class="artifacts-toolbar">
-            <div class="class-pills" id="artClassFilters"></div>
-            <div class="art-filter-row">
-              <div class="seg-group" id="artCategoryFilter">
-                <button class="seg active" data-cat="all">Todos</button>
-                <button class="seg" data-cat="classic">Clásico</button>
-                <button class="seg" data-cat="upgraded">Mejorado</button>
-                <button class="seg" data-cat="valorous">Valeroso (BoP)</button>
-                <button class="seg" data-cat="wartorn">Belicoso (JcJ)</button>
-                <button class="seg" data-cat="hidden">Oculto</button>
-              </div>
-              <div class="seg-group" id="artStatusFilter">
-                <button class="seg active" data-st="all">Todos</button>
-                <button class="seg" data-st="unlocked">Desbloqueados</button>
-                <button class="seg" data-st="pending">Pendientes</button>
-              </div>
-              <input type="text" id="artSearch" class="input art-search" placeholder="Buscar arma, spec, aspecto o método (ej. Ursoc, Marchitos, Honor)..." />
-            </div>
-          </div>
+        <div class="art-sets-stack" id="artSetsStack"></div>
+      </section>
+    </main>
 
-          <div class="artifacts-grid" id="artifactsGrid"></div>
-        </section>
+    <!-- TAB 4: PROGRESO Y METAS -->
+    <main class="main-content" id="tab-goals">
+      <div class="goals-scroll">
+        <div class="goals-grid" id="goalsContainer"></div>
       </div>
     </main>
 
@@ -271,6 +306,8 @@
           <button class="btn" id="btnAutoDetect">Auto</button>
           <button class="btn" id="btnBrowseLua">Examinar</button>
         </div>
+        <div id="cfgDetectedList" class="detected-chips hidden"></div>
+        <div id="modalInlineStatus" class="inline-alert hidden"></div>
 
         <div class="divider"></div>
 
@@ -316,17 +353,29 @@
   <div class="modal-backdrop hidden" id="artifactModal">
     <div class="modal art-modal">
       <div class="modal-header">
-        <h2 id="artModalTitle">Artefacto</h2>
+        <div>
+          <h2 id="artModalTitle">Artefacto</h2>
+          <div class="muted" id="artModalCounter">—</div>
+        </div>
         <button class="close-btn" id="btnCloseArtModal">✕</button>
       </div>
       <div class="modal-body art-modal-body">
-        <img id="artModalImg" class="art-modal-img" src="" alt="" />
+        <div class="art-modal-stage" id="artModalStage">
+          <div class="hero-spotlight"></div>
+          <button class="modal-nav-btn prev" id="btnModalPrevTint" title="Tinte anterior (←)">‹</button>
+          <img id="artModalImg" class="art-modal-img" src="" alt="" title="Click para ampliar / ajustar zoom" />
+          <button class="modal-nav-btn next" id="btnModalNextTint" title="Siguiente tinte (→)">›</button>
+          <button class="mini-btn modal-zoom-btn" id="btnModalZoom">🔍 Zoom 1.5×</button>
+        </div>
         <div class="art-modal-info">
           <div id="artModalBadges" class="art-modal-badges"></div>
+          <div class="field-lbl mt-8">Cambiar tinte de este aspecto</div>
+          <div id="artModalTints" class="art-modal-tints"></div>
           <div class="field-lbl mt-8">Cómo desbloquear este aspecto</div>
           <div id="artModalUnlock" class="help-box" style="margin-top:4px;"></div>
           <div class="field-lbl mt-8">Alcance (Clase vs Cuenta)</div>
-          <div id="artModalScope" class="muted" style="font-size:12.5px;"></div>
+          <div id="artModalScope" class="muted" style="font-size:12.5px;line-height:1.45;"></div>
+          <div class="muted mt-8" style="font-size:11px;">Atajos: ← / → cambiar tinte · Espacio zoom · Esc cerrar</div>
         </div>
       </div>
     </div>

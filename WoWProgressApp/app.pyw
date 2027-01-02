@@ -31,21 +31,38 @@ ARTIFACT_CATALOG_PATH = APP_DIR / "artifacts_catalog.json"
 ARTIFACT_CACHE_DIR = Path(APP_DATA_DIR) / "cache" / "artifacts"
 
 
+STATIC_MIME_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".ico": "image/x-icon",
+}
+
+
 def _detect_image_mime(data: bytes) -> str:
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
     if data.startswith(b"\xff\xd8"):
         return "image/jpeg"
-    if data.startswith(b"RIFF") and b"WEBP" in data[:16]:
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
-    return "image/png"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if data.lstrip().startswith(b"<svg"):
+        return "image/svg+xml"
+    return "application/octet-stream"
 
 
 class AppState:
     """Thread-safe application state shared between the HTTP API and WebView2 window."""
 
     def __init__(self) -> None:
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.config: dict[str, str] = load_config()
         self.media_client = CharacterMediaClient(self.config)
         self.db: dict[str, Any] = {"account": {}, "characters": {}}
@@ -54,7 +71,9 @@ class AppState:
         self.detected_files: list[str] = []
         self.media_version: int = int(time.time())
         self.window: Any = None
+        ARTIFACT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
         self.artifact_catalog: dict[str, Any] = self._load_artifact_catalog()
+        self._artifact_urls: dict[str, str] = self._index_artifact_urls()
         self.fetch_all_state: dict[str, Any] = {
             "running": False,
             "done": 0,
@@ -69,33 +88,39 @@ class AppState:
             return {"artifacts": []}
         try:
             return json.loads(ARTIFACT_CATALOG_PATH.read_text(encoding="utf-8"))
-        except Exception:
+        except Exception as exc:
+            self.last_error = f"Error cargando catálogo de artefactos: {exc}"
             return {"artifacts": []}
 
-    def _find_artifact_url(self, fname: str) -> str:
+    def _index_artifact_urls(self) -> dict[str, str]:
+        mapping: dict[str, str] = {}
         for art in self.artifact_catalog.get("artifacts") or []:
             for s in art.get("sets") or []:
                 for t in s.get("tints") or []:
-                    if t.get("imageFile") == fname and t.get("imageUrl"):
-                        return str(t["imageUrl"])
-        return ""
+                    fname = t.get("imageFile")
+                    url = t.get("imageUrl")
+                    if fname and url:
+                        mapping[str(fname)] = str(url)
+        return mapping
 
     def get_artifact_image_bytes(self, fname: str) -> Optional[bytes]:
-        if not fname or "/" in fname or "\\" in fname or ".." in fname:
+        if not fname or fname not in self._artifact_urls:
             return None
-        ARTIFACT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
         local_path = ARTIFACT_CACHE_DIR / fname
         if local_path.is_file() and local_path.stat().st_size > 0:
-            return local_path.read_bytes()
-        url = self._find_artifact_url(fname)
-        if not url:
-            return None
+            try:
+                return local_path.read_bytes()
+            except OSError:
+                return None
+        url = self._artifact_urls[fname]
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "WoWProgressApp/1.0"})
             with urllib.request.urlopen(req, timeout=20) as resp:
                 data = resp.read()
             if data:
-                local_path.write_bytes(data)
+                tmp = local_path.with_suffix(local_path.suffix + f".tmp.{threading.get_ident()}")
+                tmp.write_bytes(data)
+                os.replace(tmp, local_path)
                 return data
         except Exception:
             return None
@@ -168,7 +193,8 @@ class AppState:
                         status = "unknown"
                         status_label = "Requiere /wpt en juego"
 
-                        if has_exact_scan and sid:
+                        is_ambiguous_druid = (art.get("id") in (57, 58) and cat == "classic" and tidx > 1)
+                        if has_exact_scan and sid and not is_ambiguous_druid:
                             if sid in collected_sources:
                                 status = "unlocked"
                                 status_label = "Desbloqueado"
@@ -213,7 +239,7 @@ class AppState:
                                 else:
                                     status, status_label = "locked", "Falta 'Abrir aquí'"
 
-                        if tidx <= 4 and not t.get("note"):
+                        if tidx <= 4 and not t.get("isExtraVariant"):
                             total_tints += 1
                             if status == "unlocked":
                                 unlocked_tints += 1
@@ -247,31 +273,45 @@ class AppState:
         return configured
 
     def reload_lua(self) -> None:
-        path = self._resolve_lua_path()
-        self.lua_path = path
-        if not path or not os.path.isfile(path):
-            self.db = {"account": {}, "characters": {}}
-            self.last_error = (
-                "No se encontró WoWProgressTracker.lua. Configúralo en el botón 'API / Config'."
-            )
-            return
+        with self.lock:
+            path = self._resolve_lua_path()
+            self.lua_path = path
+            if not path or not os.path.isfile(path):
+                self.db = {"account": {}, "characters": {}}
+                self.last_error = (
+                    "No se encontró WoWProgressTracker.lua. Configúralo en el botón 'API / Config'."
+                )
+                return
 
-        try:
-            parsed = parse_wow_saved_variables(path, "WoWProgressTrackerDB")
-            self.db = {
-                "account": parsed.get("account") or {},
-                "characters": parsed.get("characters") or {},
-            }
+            try:
+                parsed = parse_wow_saved_variables(path, "WoWProgressTrackerDB")
+                self.db = {
+                    "account": parsed.get("account") or {},
+                    "characters": parsed.get("characters") or {},
+                }
+                self.last_error = ""
+            except LuaParseError as exc:
+                self.db = {"account": {}, "characters": {}}
+                self.last_error = f"Error leyendo SavedVariables: {exc}"
+                return
+            except Exception as exc:
+                self.db = {"account": {}, "characters": {}}
+                self.last_error = f"Error inesperado leyendo SavedVariables: {exc}"
+                return
+
             if not self.config.get("saved_vars_path"):
                 self.config["saved_vars_path"] = path
-                save_config(self.config)
-            self.last_error = ""
-        except LuaParseError as exc:
-            self.db = {"account": {}, "characters": {}}
-            self.last_error = f"Error leyendo SavedVariables: {exc}"
-        except Exception as exc:
-            self.db = {"account": {}, "characters": {}}
-            self.last_error = f"Error inesperado leyendo SavedVariables: {exc}"
+                try:
+                    save_config(self.config)
+                except Exception:
+                    pass
+
+    def resolve_secret(self, body: dict[str, Any]) -> str:
+        with self.lock:
+            secret = (body.get("blizzard_client_secret") or "").strip()
+            if not secret:
+                secret = (self.config.get("blizzard_client_secret") or "").strip()
+            return secret
 
     def _media_urls(self, realm: str, name: str, res: MediaResult) -> dict[str, Any]:
         qs = f"realm={quote(realm)}&name={quote(name)}&v={self.media_version}"
@@ -355,22 +395,24 @@ class AppState:
 
         def worker() -> None:
             ok_count = 0
-            for idx, (char_key, basic) in enumerate(chars, start=1):
+            try:
+                for idx, (char_key, basic) in enumerate(chars, start=1):
+                    with self.lock:
+                        self.fetch_all_state["current"] = char_key
+                    realm = basic.get("realm") or ""
+                    name = basic.get("name") or ""
+                    if realm and name:
+                        res = self.media_client.fetch_media(realm, name, force_refresh=False)
+                        if res.render_path or res.avatar_path:
+                            ok_count += 1
+                    with self.lock:
+                        self.fetch_all_state["done"] = idx
+                        self.fetch_all_state["ok"] = ok_count
+            finally:
                 with self.lock:
-                    self.fetch_all_state["current"] = char_key
-                realm = basic.get("realm") or ""
-                name = basic.get("name") or ""
-                if realm and name:
-                    res = self.media_client.fetch_media(realm, name, force_refresh=False)
-                    if res.render_path or res.avatar_path:
-                        ok_count += 1
-                with self.lock:
-                    self.fetch_all_state["done"] = idx
-                    self.fetch_all_state["ok"] = ok_count
-            with self.lock:
-                self.media_version += 1
-                self.fetch_all_state["running"] = False
-                self.fetch_all_state["current"] = ""
+                    self.media_version += 1
+                    self.fetch_all_state["running"] = False
+                    self.fetch_all_state["current"] = ""
 
         threading.Thread(target=worker, daemon=True).start()
         return True
@@ -380,14 +422,27 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
     class ArmoryHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
+        def setup(self) -> None:
+            super().setup()
+            try:
+                self.request.settimeout(15.0)
+            except Exception:
+                pass
+
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             return
 
-        def _send_bytes(self, status: int, content_type: str, body: bytes) -> None:
+        def _send_bytes(
+            self,
+            status: int,
+            content_type: str,
+            body: bytes,
+            cache_control: str = "no-store, no-cache, must-revalidate",
+        ) -> None:
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Cache-Control", cache_control)
             self.end_headers()
             self.wfile.write(body)
 
@@ -396,8 +451,11 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
             self._send_bytes(status, "application/json; charset=utf-8", raw)
 
         def _read_json_body(self) -> dict[str, Any]:
-            length = int(self.headers.get("Content-Length") or 0)
-            if length <= 0:
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except (TypeError, ValueError):
+                return {}
+            if length <= 0 or length > 2_000_000:
                 return {}
             raw = self.rfile.read(length)
             try:
@@ -411,8 +469,14 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
             if UI_DIR.resolve() not in target.parents or not target.is_file():
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Archivo no encontrado"})
                 return
-            mime, _ = mimetypes.guess_type(str(target))
-            ctype = f"{mime}; charset=utf-8" if mime and mime.startswith("text/") or mime == "application/javascript" else (mime or "application/octet-stream")
+            ext = target.suffix.lower()
+            ctype = STATIC_MIME_TYPES.get(ext)
+            if not ctype:
+                mime, _ = mimetypes.guess_type(str(target))
+                if mime and (mime.startswith("text/") or mime == "application/javascript"):
+                    ctype = f"{mime}; charset=utf-8"
+                else:
+                    ctype = mime or "application/octet-stream"
             self._send_bytes(HTTPStatus.OK, ctype, target.read_bytes())
 
         def do_GET(self) -> None:  # noqa: N802
@@ -438,7 +502,12 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
                 if not raw:
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": "Imagen de artefacto no encontrada"})
                     return
-                self._send_bytes(HTTPStatus.OK, _detect_image_mime(raw), raw)
+                self._send_bytes(
+                    HTTPStatus.OK,
+                    _detect_image_mime(raw),
+                    raw,
+                    cache_control="public, max-age=31536000, immutable",
+                )
                 return
             if path == "/api/media-info":
                 realm = (qs.get("realm") or [""])[0]
@@ -458,8 +527,17 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
                 if not img_path:
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": "Imagen no cacheada"})
                     return
-                raw = Path(img_path).read_bytes()
-                self._send_bytes(HTTPStatus.OK, _detect_image_mime(raw), raw)
+                try:
+                    raw = Path(img_path).read_bytes()
+                except OSError:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Error leyendo imagen en caché"})
+                    return
+                self._send_bytes(
+                    HTTPStatus.OK,
+                    _detect_image_mime(raw),
+                    raw,
+                    cache_control="private, max-age=86400",
+                )
                 return
             if path == "/api/fetch-all-status":
                 with app_state.lock:
@@ -480,30 +558,29 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
                 return
 
             if path == "/api/fetch-all":
-                app_state.start_fetch_all()
-                self._send_json(HTTPStatus.OK, {"started": True})
+                started = app_state.start_fetch_all()
+                self._send_json(HTTPStatus.OK, {"started": started})
                 return
 
             if path == "/api/autodetect":
                 files = find_saved_variables_files()
-                self._send_json(HTTPStatus.OK, {"path": files[0] if files else ""})
+                self._send_json(HTTPStatus.OK, {"path": files[0] if files else "", "files": files})
                 return
 
             if path == "/api/browse-lua":
-                chosen = _browse_lua_dialog(app_state.window)
+                with app_state.lock:
+                    win = app_state.window
+                chosen = _browse_lua_dialog(win)
                 self._send_json(HTTPStatus.OK, {"path": chosen})
                 return
 
             if path == "/api/test-api":
                 body = self._read_json_body()
                 with app_state.lock:
-                    secret = (body.get("blizzard_client_secret") or "").strip()
-                    if not secret:
-                        secret = (app_state.config.get("blizzard_client_secret") or "").strip()
                     test_cfg = {
                         "region": (body.get("region") or app_state.config.get("region", "eu")).strip() or "eu",
                         "blizzard_client_id": (body.get("blizzard_client_id") or "").strip(),
-                        "blizzard_client_secret": secret,
+                        "blizzard_client_secret": app_state.resolve_secret(body),
                     }
                 ok, msg = CharacterMediaClient(test_cfg).test_blizzard_credentials()
                 self._send_json(HTTPStatus.OK, {"ok": ok, "message": msg})
@@ -512,13 +589,10 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
             if path == "/api/config":
                 body = self._read_json_body()
                 with app_state.lock:
-                    secret = (body.get("blizzard_client_secret") or "").strip()
-                    if not secret:
-                        secret = (app_state.config.get("blizzard_client_secret") or "").strip()
                     new_cfg = {
                         "region": (body.get("region") or "eu").strip() or "eu",
                         "blizzard_client_id": (body.get("blizzard_client_id") or "").strip(),
-                        "blizzard_client_secret": secret,
+                        "blizzard_client_secret": app_state.resolve_secret(body),
                         "saved_vars_path": (body.get("saved_vars_path") or "").strip(),
                     }
                     app_state.config = new_cfg
@@ -585,21 +659,28 @@ def main() -> None:
         window = webview.create_window(
             "WoW Progress Tracker · Armory & Warband",
             url=base_url,
-            width=1380,
-            height=880,
+            width=1420,
+            height=900,
             min_size=(1120, 720),
             background_color="#070a0f",
             text_select=True,
         )
-        state.window = window
+        with state.lock:
+            state.window = window
         icon_arg = str(ICON_PATH) if ICON_PATH.is_file() else None
         webview.start(icon=icon_arg)
-    except Exception:
+    except (ImportError, RuntimeError):
         webbrowser.open(base_url)
         try:
-            while True:
-                time.sleep(1)
-        except KeyboardInterrupt:
+            import ctypes as _ctypes
+
+            _ctypes.windll.user32.MessageBoxW(
+                0,
+                f"Abierto en el navegador ({base_url}). Pulsa Aceptar para cerrar el servidor local cuando termines.",
+                "WoW Progress Tracker",
+                0x40,
+            )
+        except Exception:
             pass
     finally:
         server.shutdown()

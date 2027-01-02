@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import glob
 import os
+import re
 from typing import Any
 
 
@@ -97,6 +98,8 @@ class _LuaLexer:
             else:
                 break
         num_str = self.text[start : self.pos]
+        if num_str in ("", "-", ".", "-."):
+            raise LuaParseError(f"Invalid number literal '{num_str}' in Lua file.")
         if has_dot or has_exp:
             return float(num_str)
         return int(num_str)
@@ -200,20 +203,15 @@ def _parse_table(lex: _LuaLexer) -> Any:
 
 def parse_wow_saved_variables(file_path: str, var_name: str = "WoWProgressTrackerDB") -> dict[str, Any]:
     """Parse a WoW SavedVariables Lua file and return the root table dict."""
-    with open(file_path, "r", encoding="utf-8") as fh:
+    with open(file_path, "r", encoding="utf-8-sig") as fh:
         content = fh.read()
 
-    marker = f"{var_name}"
-    idx = content.find(marker)
-    if idx == -1:
+    match = re.search(rf"(?m)^\s*{re.escape(var_name)}\s*=", content)
+    if not match:
         raise LuaParseError(f"Variable '{var_name}' not found in {file_path}.")
 
-    eq_idx = content.find("=", idx + len(marker))
-    if eq_idx == -1:
-        raise LuaParseError(f"Malformed assignment for '{var_name}'.")
-
     lex = _LuaLexer(content)
-    lex.pos = eq_idx + 1
+    lex.pos = match.end()
     data = _parse_value(lex)
     if not isinstance(data, dict):
         raise LuaParseError(f"Expected root table for '{var_name}'.")
@@ -221,8 +219,33 @@ def parse_wow_saved_variables(file_path: str, var_name: str = "WoWProgressTracke
 
 
 def find_saved_variables_files() -> list[str]:
-    """Search common Windows drives for WoWProgressTracker.lua files, newest first."""
+    """Search Windows Registry and common drives for WoWProgressTracker.lua files, newest first."""
     candidates: list[str] = []
+
+    try:
+        import winreg
+
+        for reg_root in (
+            r"SOFTWARE\WOW6432Node\Blizzard Entertainment\World of Warcraft",
+            r"SOFTWARE\Blizzard Entertainment\World of Warcraft",
+        ):
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, reg_root) as key:
+                    install_path, _ = winreg.QueryValueEx(key, "InstallPath")
+                    if install_path:
+                        base_wow = os.path.dirname(install_path.rstrip("\\/"))
+                        candidates.extend(
+                            glob.glob(
+                                os.path.join(
+                                    base_wow, "_retail_", "WTF", "Account", "*", "SavedVariables", "WoWProgressTracker.lua"
+                                )
+                            )
+                        )
+            except OSError:
+                continue
+    except Exception:
+        pass
+
     search_patterns = [
         r"{drive}:\World of Warcraft\_retail_\WTF\Account\*\SavedVariables\WoWProgressTracker.lua",
         r"{drive}:\Program Files (x86)\World of Warcraft\_retail_\WTF\Account\*\SavedVariables\WoWProgressTracker.lua",

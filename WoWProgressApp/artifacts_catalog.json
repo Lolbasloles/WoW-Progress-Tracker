@@ -936,7 +936,7 @@
               "swatchColor": "#bbe239",
               "imageFile": "art_3_hidden_1.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Deathwalker.jpg?60cc0b",
-              "unlockText": "Devastación: Objeto 'Apariencia del Caminamuerte' — cae de Caída (murciélago raro) planeando desde lo alto del Nido en Suramar (requiere Conocimiento/cadena DH).",
+              "unlockText": "Devastación: Objeto 'Apariencia del Caminamuerte' — cae de Ocaso (murciélago raro) planeando desde lo alto del Nido en Suramar (requiere Conocimiento/cadena DH).",
               "note": ""
             },
             {
@@ -1010,8 +1010,8 @@
               "tintIndex": 3,
               "sourceID": 77157,
               "swatchColor": "#770baf",
-              "imageFile": "art_60_classic_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_jewelcrafting_taladitecrystal.png?fdad6c",
+              "imageFile": "art_60_classic_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Aldrachi_Warblades3.jpg?61f2d4",
               "unlockText": "Recupera el Corazón de la Luz y llévalo a un lugar seguro, en la sede de tu clase.",
               "note": ""
             },
@@ -1019,8 +1019,8 @@
               "tintIndex": 4,
               "sourceID": 77158,
               "swatchColor": "#b3b3b3",
-              "imageFile": "art_60_classic_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ui-charactercreate-classes_demonhunter.png?76ea3f",
+              "imageFile": "art_60_classic_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Aldrachi_Warblades4.jpg?6b47f1",
               "unlockText": "Completa tu primera gran campaña con la sede de tu clase.",
               "note": ""
             }
@@ -1038,8 +1038,8 @@
               "tintIndex": 1,
               "sourceID": 77160,
               "swatchColor": "#db6d23",
-              "imageFile": "art_60_upgraded_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_bg_killxenemies_generalsroom.png?bc91ca",
+              "imageFile": "art_60_upgraded_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Illidari_Crest.jpg?527903",
               "unlockText": "Completa la campaña de la sede de la clase Cazador de demonios.",
               "note": ""
             },
@@ -1047,8 +1047,8 @@
               "tintIndex": 2,
               "sourceID": 77159,
               "swatchColor": "#54e5b8",
-              "imageFile": "art_60_upgraded_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ability_skyreach_empower.png?256b49",
+              "imageFile": "art_60_upgraded_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Illidari_Crest2.jpg?c69c65",
               "unlockText": "Completa la campaña de la sede de la clase Cazador de demonios.",
               "note": ""
             },
@@ -1056,8 +1056,8 @@
               "tintIndex": 3,
               "sourceID": 77161,
               "swatchColor": "#2ce43d",
-              "imageFile": "art_60_upgraded_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_artifact_tome01.png?fd7f79",
+              "imageFile": "art_60_upgraded_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Illidari_Crest3.jpg?baf041",
               "unlockText": "Completa la campaña de la sede de la clase Cazador de demonios.",
               "note": ""
             },
@@ -1065,8 +1065,8 @@
               "tintIndex": 4,
               "sourceID": 77162,
               "swatchColor": "#bb23db",
-              "imageFile": "art_60_upgraded_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Trade_archaeology.png?53ce97",
+              "imageFile": "art_60_upgraded_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Illidari_Crest4.jpg?547c48",
               "unlockText": "Completa el logro \"Abrir aquí\".",
               "note": ""
             }
@@ -1084,8 +1084,8 @@
               "tintIndex": 1,
               "sourceID": 77164,
               "swatchColor": "#85f244",
-              "imageFile": "art_60_valorous_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_dungeon_utgardepinnacle_25man.png?b7e61f",
+              "imageFile": "art_60_valorous_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Dreadlord%27s_Bite.jpg?408e8b",
               "unlockText": "Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -1093,8 +1093,8 @@
               "tintIndex": 2,
               "sourceID": 77163,
               "swatchColor": "#3af3e9",
-              "imageFile": "art_60_valorous_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_misc_stormdragonpurple.png?dae52f",
+              "imageFile": "art_60_valorous_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Dreadlord%27s_Bite2.jpg?174505",
               "unlockText": "Completa el logro \"Monstruosidades desatadas\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -1102,8 +1102,8 @@
               "tintIndex": 3,
               "sourceID": 77165,
               "swatchColor": "#d83bfc",
-              "imageFile": "art_60_valorous_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_challengemode_platinum.png?e0c498",
+              "imageFile": "art_60_valorous_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Dreadlord%27s_Bite3.jpg?bff44b",
               "unlockText": "Completa una mazmorra mítica usando una piedra angular de nivel 5. + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -1111,8 +1111,8 @@
               "tintIndex": 4,
               "sourceID": 77166,
               "swatchColor": "#da3a20",
-              "imageFile": "art_60_valorous_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_helm_plate_legionquest100_b_01.png?80e777",
+              "imageFile": "art_60_valorous_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Dreadlord%27s_Bite4.jpg?8db03b",
               "unlockText": "Completa el logro \"Gloria del héroe de Legion\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             }
@@ -1130,8 +1130,8 @@
               "tintIndex": 1,
               "sourceID": 77168,
               "swatchColor": "#e6ca85",
-              "imageFile": "art_60_wartorn_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvptier2.png?dd7970",
+              "imageFile": "art_60_wartorn_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Boneterror.jpg?c09738",
               "unlockText": "Participa en combate Jugador contra Jugador y llega al nivel 10 de honor.",
               "note": ""
             },
@@ -1139,8 +1139,8 @@
               "tintIndex": 2,
               "sourceID": 77167,
               "swatchColor": "#8e96bd",
-              "imageFile": "art_60_wartorn_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier2.png?65229b",
+              "imageFile": "art_60_wartorn_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Boneterror2.jpg?b0f09e",
               "unlockText": "Llega al nivel 30 de honor.",
               "note": ""
             },
@@ -1148,8 +1148,8 @@
               "tintIndex": 3,
               "sourceID": 77169,
               "swatchColor": "#658665",
-              "imageFile": "art_60_wartorn_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier4.png?bc6ffd",
+              "imageFile": "art_60_wartorn_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Boneterror3.jpg?efaa70",
               "unlockText": "Llega al nivel 50 de honor.",
               "note": ""
             },
@@ -1157,8 +1157,8 @@
               "tintIndex": 4,
               "sourceID": 77170,
               "swatchColor": "#6a5655",
-              "imageFile": "art_60_wartorn_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp3tier3.png?8e685b",
+              "imageFile": "art_60_wartorn_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Boneterror4.jpg?775f13",
               "unlockText": "Llega al nivel 80 de honor.",
               "note": ""
             }
@@ -1176,8 +1176,8 @@
               "tintIndex": 1,
               "sourceID": 77172,
               "swatchColor": "#88c936",
-              "imageFile": "art_60_hidden_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_glaive_1h_artifactaldrochi_d_05.png?45f18a",
+              "imageFile": "art_60_hidden_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Iron_Warden.jpg?3b661f",
               "unlockText": "Venganza (Cazador de demonios): 'Baluarte del celador férreo' — botín del jefe invocado con el avance de Sede 'Vacío Abisal'.",
               "note": ""
             },
@@ -1479,7 +1479,8 @@
               "imageFile": "art_58_classic_1.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Fangs_of_Ashamane.jpg?ecef31",
               "unlockText": "Completa la misión inicial de obtención de este artefacto en Legion. (Elfo de la noche)",
-              "note": "Elfo de la noche"
+              "note": "Elfo de la noche",
+              "isExtraVariant": false
             },
             {
               "tintIndex": 1,
@@ -1488,7 +1489,8 @@
               "imageFile": "art_58_classic_2.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Fangs_of_Ashamane5.jpg?7c3ea2",
               "unlockText": "Completa la misión inicial de obtención de este artefacto en Legion. (Tauren / Monte Alto)",
-              "note": "Tauren / Monte Alto"
+              "note": "Tauren / Monte Alto",
+              "isExtraVariant": true
             },
             {
               "tintIndex": 1,
@@ -1497,7 +1499,8 @@
               "imageFile": "art_58_classic_3.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Fangs_of_Ashamane6.jpg?d230d3",
               "unlockText": "Completa la misión inicial de obtención de este artefacto en Legion. (Huargen / Kul Tiras)",
-              "note": "Huargen / Kul Tiras"
+              "note": "Huargen / Kul Tiras",
+              "isExtraVariant": true
             },
             {
               "tintIndex": 1,
@@ -1506,7 +1509,8 @@
               "imageFile": "art_58_classic_4.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Fangs_of_Ashamane7.jpg?13fd24",
               "unlockText": "Completa la misión inicial de obtención de este artefacto en Legion. (Trol / Zandalari)",
-              "note": "Trol / Zandalari"
+              "note": "Trol / Zandalari",
+              "isExtraVariant": true
             },
             {
               "tintIndex": 2,
@@ -1514,8 +1518,9 @@
               "swatchColor": "#9d764c",
               "imageFile": "art_58_classic_5.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Fangs_of_Ashamane2.jpg?4878cd",
-              "unlockText": "",
-              "note": ""
+              "unlockText": "Recupera uno de los Pilares de la Creación.",
+              "note": "",
+              "isExtraVariant": false
             },
             {
               "tintIndex": 3,
@@ -1523,8 +1528,9 @@
               "swatchColor": "#d9cf78",
               "imageFile": "art_58_classic_6.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Fangs_of_Ashamane3.jpg?8423ec",
-              "unlockText": "",
-              "note": ""
+              "unlockText": "Recupera el Corazón de la Luz y llévalo a un lugar seguro, en la sede de tu clase.",
+              "note": "",
+              "isExtraVariant": false
             },
             {
               "tintIndex": 4,
@@ -1532,8 +1538,9 @@
               "swatchColor": "#8e3bbd",
               "imageFile": "art_58_classic_7.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Fangs_of_Ashamane4.jpg?b9fda5",
-              "unlockText": "",
-              "note": ""
+              "unlockText": "Completa tu primera gran campaña con la sede de tu clase.",
+              "note": "",
+              "isExtraVariant": false
             }
           ]
         },
@@ -1689,7 +1696,7 @@
               "swatchColor": "#90592b",
               "imageFile": "art_58_hidden_1.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Moonspirit.jpg?9b0862",
-              "unlockText": "Feral (Druida): 'Pluma del espíritu lunar' — escucha los chillidos diarios en el Sueño Esmeralda y activa las 3 piedras lunares en zonas de Kal/EK.",
+              "unlockText": "Feral (Druida): 'Pluma del espíritu lunar' — escucha los chillidos diarios en el Sueño Esmeralda y activa las 3 piedras lunares en Kalimdor y Reinos del Este.",
               "note": ""
             },
             {
@@ -1748,7 +1755,8 @@
               "imageFile": "art_57_classic_1.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Claws_of_Ursoc.jpg?140f7c",
               "unlockText": "Completa la misión inicial de obtención de este artefacto en Legion. (Elfo de la noche)",
-              "note": "Elfo de la noche"
+              "note": "Elfo de la noche",
+              "isExtraVariant": false
             },
             {
               "tintIndex": 1,
@@ -1757,7 +1765,8 @@
               "imageFile": "art_57_classic_2.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Claws_of_Ursoc5.jpg?a62ec5",
               "unlockText": "Completa la misión inicial de obtención de este artefacto en Legion. (Tauren / Monte Alto)",
-              "note": "Tauren / Monte Alto"
+              "note": "Tauren / Monte Alto",
+              "isExtraVariant": true
             },
             {
               "tintIndex": 1,
@@ -1766,7 +1775,8 @@
               "imageFile": "art_57_classic_3.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Claws_of_Ursoc6.jpg?1d4a72",
               "unlockText": "Completa la misión inicial de obtención de este artefacto en Legion. (Huargen / Kul Tiras)",
-              "note": "Huargen / Kul Tiras"
+              "note": "Huargen / Kul Tiras",
+              "isExtraVariant": true
             },
             {
               "tintIndex": 1,
@@ -1775,7 +1785,8 @@
               "imageFile": "art_57_classic_4.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Claws_of_Ursoc7.jpg?179179",
               "unlockText": "Completa la misión inicial de obtención de este artefacto en Legion. (Trol / Zandalari)",
-              "note": "Trol / Zandalari"
+              "note": "Trol / Zandalari",
+              "isExtraVariant": true
             },
             {
               "tintIndex": 2,
@@ -1783,8 +1794,9 @@
               "swatchColor": "#5f1f08",
               "imageFile": "art_57_classic_5.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Claws_of_Ursoc2.jpg?d799f0",
-              "unlockText": "",
-              "note": ""
+              "unlockText": "Recupera uno de los Pilares de la Creación.",
+              "note": "",
+              "isExtraVariant": false
             },
             {
               "tintIndex": 3,
@@ -1792,8 +1804,9 @@
               "swatchColor": "#49dad6",
               "imageFile": "art_57_classic_6.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Claws_of_Ursoc3.jpg?f6830d",
-              "unlockText": "",
-              "note": ""
+              "unlockText": "Recupera el Corazón de la Luz y llévalo a un lugar seguro, en la sede de tu clase.",
+              "note": "",
+              "isExtraVariant": false
             },
             {
               "tintIndex": 4,
@@ -1801,8 +1814,9 @@
               "swatchColor": "#b93551",
               "imageFile": "art_57_classic_7.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Claws_of_Ursoc4.jpg?a2a604",
-              "unlockText": "",
-              "note": ""
+              "unlockText": "Completa tu primera gran campaña con la sede de tu clase.",
+              "note": "",
+              "isExtraVariant": false
             }
           ]
         },
@@ -3168,7 +3182,7 @@
               "swatchColor": "#9151db",
               "imageFile": "art_4_hidden_1.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Woolomancer%27s_Charge.jpg?10ea28",
-              "unlockText": "Arcano: 'El bastón del lanomántico' — tras activar la misión diaria de polimorfar criaturas, habla con Cote 'Pastor' Metcalf en Tormenta/Sede.",
+              "unlockText": "Arcano: 'El bastón del lanomántico' — tras activar la misión diaria de polimorfar criaturas, habla con Cote 'Pastor' Metcalf en Tormenheim / Dalaran.",
               "note": ""
             },
             {
@@ -3726,8 +3740,8 @@
               "tintIndex": 3,
               "sourceID": 76931,
               "swatchColor": "#e62424",
-              "imageFile": "art_52_classic_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_jewelcrafting_taladitecrystal.png?fdad6c",
+              "imageFile": "art_52_classic_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Fu_Zan%2C_the_Wanderer%27s_Companion3.jpg?af6220",
               "unlockText": "Recupera el Corazón de la Luz y llévalo a un lugar seguro, en la sede de tu clase.",
               "note": ""
             },
@@ -3735,8 +3749,8 @@
               "tintIndex": 4,
               "sourceID": 75222,
               "swatchColor": "#eed24d",
-              "imageFile": "art_52_classic_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ui-charactercreate-classes_monk.png?3fcfc5",
+              "imageFile": "art_52_classic_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Fu_Zan%2C_the_Wanderer%27s_Companion4.jpg?1adcc0",
               "unlockText": "Completa tu primera gran campaña con la sede de tu clase.",
               "note": ""
             }
@@ -3754,8 +3768,8 @@
               "tintIndex": 1,
               "sourceID": 76932,
               "swatchColor": "#47d66a",
-              "imageFile": "art_52_upgraded_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_bg_killxenemies_generalsroom.png?bc91ca",
+              "imageFile": "art_52_upgraded_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/The_Monkey_King%27s_Burden.jpg?b75de8",
               "unlockText": "Completa la campaña de la sede de la clase Monje.",
               "note": ""
             },
@@ -3763,8 +3777,8 @@
               "tintIndex": 2,
               "sourceID": 76933,
               "swatchColor": "#6799e9",
-              "imageFile": "art_52_upgraded_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ability_skyreach_empower.png?256b49",
+              "imageFile": "art_52_upgraded_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/The_Monkey_King%27s_Burden2.jpg?162982",
               "unlockText": "Completa la campaña de la sede de la clase Monje.",
               "note": ""
             },
@@ -3772,8 +3786,8 @@
               "tintIndex": 3,
               "sourceID": 76934,
               "swatchColor": "#d52e2e",
-              "imageFile": "art_52_upgraded_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_artifact_tome01.png?fd7f79",
+              "imageFile": "art_52_upgraded_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/The_Monkey_King%27s_Burden3.jpg?76b801",
               "unlockText": "Completa la campaña de la sede de la clase Monje.",
               "note": ""
             },
@@ -3781,8 +3795,8 @@
               "tintIndex": 4,
               "sourceID": 76935,
               "swatchColor": "#d2e140",
-              "imageFile": "art_52_upgraded_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Trade_archaeology.png?53ce97",
+              "imageFile": "art_52_upgraded_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/The_Monkey_King%27s_Burden4.jpg?5f8fc2",
               "unlockText": "Completa el logro \"Abrir aquí\".",
               "note": ""
             }
@@ -3800,8 +3814,8 @@
               "tintIndex": 1,
               "sourceID": 76939,
               "swatchColor": "#dadf2f",
-              "imageFile": "art_52_valorous_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_dungeon_utgardepinnacle_25man.png?b7e61f",
+              "imageFile": "art_52_valorous_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Heart_of_the_Ox.jpg?5f7239",
               "unlockText": "Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -3809,8 +3823,8 @@
               "tintIndex": 2,
               "sourceID": 76937,
               "swatchColor": "#448bc8",
-              "imageFile": "art_52_valorous_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_misc_stormdragonpurple.png?dae52f",
+              "imageFile": "art_52_valorous_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Heart_of_the_Ox2.jpg?64b1cc",
               "unlockText": "Completa el logro \"Monstruosidades desatadas\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -3818,8 +3832,8 @@
               "tintIndex": 3,
               "sourceID": 76938,
               "swatchColor": "#de2929",
-              "imageFile": "art_52_valorous_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_challengemode_platinum.png?e0c498",
+              "imageFile": "art_52_valorous_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Heart_of_the_Ox3.jpg?3524e9",
               "unlockText": "Completa una mazmorra mítica usando una piedra angular de nivel 5. + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -3827,8 +3841,8 @@
               "tintIndex": 4,
               "sourceID": 76936,
               "swatchColor": "#3ad46d",
-              "imageFile": "art_52_valorous_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_helm_plate_legionquest100_b_01.png?80e777",
+              "imageFile": "art_52_valorous_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Heart_of_the_Ox4.jpg?b343d1",
               "unlockText": "Completa el logro \"Gloria del héroe de Legion\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             }
@@ -3846,8 +3860,8 @@
               "tintIndex": 1,
               "sourceID": 76942,
               "swatchColor": "#e93434",
-              "imageFile": "art_52_wartorn_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvptier2.png?dd7970",
+              "imageFile": "art_52_wartorn_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Dragonfire%27s_Grasp.jpg?134df0",
               "unlockText": "Participa en combate Jugador contra Jugador y llega al nivel 10 de honor.",
               "note": ""
             },
@@ -3855,8 +3869,8 @@
               "tintIndex": 2,
               "sourceID": 76941,
               "swatchColor": "#6e9ee4",
-              "imageFile": "art_52_wartorn_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier2.png?65229b",
+              "imageFile": "art_52_wartorn_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Dragonfire%27s_Grasp2.jpg?b2cd28",
               "unlockText": "Llega al nivel 30 de honor.",
               "note": ""
             },
@@ -3864,8 +3878,8 @@
               "tintIndex": 3,
               "sourceID": 76940,
               "swatchColor": "#42d984",
-              "imageFile": "art_52_wartorn_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier4.png?bc6ffd",
+              "imageFile": "art_52_wartorn_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Dragonfire%27s_Grasp3.jpg?3c99a9",
               "unlockText": "Llega al nivel 50 de honor.",
               "note": ""
             },
@@ -3873,8 +3887,8 @@
               "tintIndex": 4,
               "sourceID": 76943,
               "swatchColor": "#dfe64c",
-              "imageFile": "art_52_wartorn_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp3tier3.png?8e685b",
+              "imageFile": "art_52_wartorn_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Dragonfire%27s_Grasp4.jpg?eefa17",
               "unlockText": "Llega al nivel 80 de honor.",
               "note": ""
             }
@@ -3892,8 +3906,8 @@
               "tintIndex": 1,
               "sourceID": 80674,
               "swatchColor": "#e66249",
-              "imageFile": "art_52_hidden_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_staff_2h_artifactmonkeyking_d_06.png?f81a9c",
+              "imageFile": "art_52_hidden_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Ancient_Brewkeeper.jpg?4d7d49",
               "unlockText": "Maestro cervecero (Monje): 'Leyenda del Rey Mono' — probabilidad diaria al abrir el barril de cerveza con el avance de Sede de Clase.",
               "note": ""
             },
@@ -3968,8 +3982,8 @@
               "tintIndex": 3,
               "sourceID": 77084,
               "swatchColor": "#f11c16",
-              "imageFile": "art_51_classic_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_jewelcrafting_taladitecrystal.png?fdad6c",
+              "imageFile": "art_51_classic_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Sheilun%2C_Staff_of_the_Mists3.jpg?9908aa",
               "unlockText": "Recupera el Corazón de la Luz y llévalo a un lugar seguro, en la sede de tu clase.",
               "note": ""
             },
@@ -3977,8 +3991,8 @@
               "tintIndex": 4,
               "sourceID": 77085,
               "swatchColor": "#edf116",
-              "imageFile": "art_51_classic_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ui-charactercreate-classes_monk.png?3fcfc5",
+              "imageFile": "art_51_classic_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Sheilun%2C_Staff_of_the_Mists4.jpg?f3e918",
               "unlockText": "Completa tu primera gran campaña con la sede de tu clase.",
               "note": ""
             }
@@ -3996,8 +4010,8 @@
               "tintIndex": 1,
               "sourceID": 77087,
               "swatchColor": "#16f1a7",
-              "imageFile": "art_51_upgraded_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_bg_killxenemies_generalsroom.png?bc91ca",
+              "imageFile": "art_51_upgraded_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Toll_of_the_Deep_Mist.jpg?f070d5",
               "unlockText": "Completa la campaña de la sede de la clase Monje.",
               "note": ""
             },
@@ -4005,8 +4019,8 @@
               "tintIndex": 2,
               "sourceID": 77086,
               "swatchColor": "#16c8f1",
-              "imageFile": "art_51_upgraded_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ability_skyreach_empower.png?256b49",
+              "imageFile": "art_51_upgraded_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Toll_of_the_Deep_Mist2.jpg?43d32e",
               "unlockText": "Completa la campaña de la sede de la clase Monje.",
               "note": ""
             },
@@ -4014,8 +4028,8 @@
               "tintIndex": 3,
               "sourceID": 77088,
               "swatchColor": "#f13116",
-              "imageFile": "art_51_upgraded_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_artifact_tome01.png?fd7f79",
+              "imageFile": "art_51_upgraded_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Toll_of_the_Deep_Mist3.jpg?40e3d3",
               "unlockText": "Completa la campaña de la sede de la clase Monje.",
               "note": ""
             },
@@ -4023,8 +4037,8 @@
               "tintIndex": 4,
               "sourceID": 77089,
               "swatchColor": "#eaf116",
-              "imageFile": "art_51_upgraded_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Trade_archaeology.png?53ce97",
+              "imageFile": "art_51_upgraded_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Toll_of_the_Deep_Mist4.jpg?c49519",
               "unlockText": "Completa el logro \"Abrir aquí\".",
               "note": ""
             }
@@ -4042,8 +4056,8 @@
               "tintIndex": 1,
               "sourceID": 77093,
               "swatchColor": "#f13416",
-              "imageFile": "art_51_valorous_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_dungeon_utgardepinnacle_25man.png?b7e61f",
+              "imageFile": "art_51_valorous_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Chi-Ji%27s_Spirit.jpg?ca4c06",
               "unlockText": "Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -4051,8 +4065,8 @@
               "tintIndex": 2,
               "sourceID": 77091,
               "swatchColor": "#7ef116",
-              "imageFile": "art_51_valorous_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_misc_stormdragonpurple.png?dae52f",
+              "imageFile": "art_51_valorous_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Chi-Ji%27s_Spirit2.jpg?9fd872",
               "unlockText": "Completa el logro \"Monstruosidades desatadas\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -4060,8 +4074,8 @@
               "tintIndex": 3,
               "sourceID": 77092,
               "swatchColor": "#b55cc9",
-              "imageFile": "art_51_valorous_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_challengemode_platinum.png?e0c498",
+              "imageFile": "art_51_valorous_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Chi-Ji%27s_Spirit3.jpg?3c9dce",
               "unlockText": "Completa una mazmorra mítica usando una piedra angular de nivel 5. + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -4069,8 +4083,8 @@
               "tintIndex": 4,
               "sourceID": 77090,
               "swatchColor": "#16c8f1",
-              "imageFile": "art_51_valorous_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_helm_plate_legionquest100_b_01.png?80e777",
+              "imageFile": "art_51_valorous_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Chi-Ji%27s_Spirit4.jpg?74b5e8",
               "unlockText": "Completa el logro \"Gloria del héroe de Legion\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             }
@@ -4088,8 +4102,8 @@
               "tintIndex": 1,
               "sourceID": 77098,
               "swatchColor": "#16c8f1",
-              "imageFile": "art_51_wartorn_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvptier2.png?dd7970",
+              "imageFile": "art_51_wartorn_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Sha%27s_Torment.jpg?501420",
               "unlockText": "Participa en combate Jugador contra Jugador y llega al nivel 10 de honor.",
               "note": ""
             },
@@ -4097,8 +4111,8 @@
               "tintIndex": 2,
               "sourceID": 77099,
               "swatchColor": "#16f137",
-              "imageFile": "art_51_wartorn_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier2.png?65229b",
+              "imageFile": "art_51_wartorn_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Sha%27s_Torment2.jpg?e10fb6",
               "unlockText": "Llega al nivel 30 de honor.",
               "note": ""
             },
@@ -4106,8 +4120,8 @@
               "tintIndex": 3,
               "sourceID": 77100,
               "swatchColor": "#8916f1",
-              "imageFile": "art_51_wartorn_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier4.png?bc6ffd",
+              "imageFile": "art_51_wartorn_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Sha%27s_Torment3.jpg?b5d141",
               "unlockText": "Llega al nivel 50 de honor.",
               "note": ""
             },
@@ -4115,8 +4129,8 @@
               "tintIndex": 4,
               "sourceID": 77101,
               "swatchColor": "#4755f0",
-              "imageFile": "art_51_wartorn_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp3tier3.png?8e685b",
+              "imageFile": "art_51_wartorn_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Sha%27s_Torment4.jpg?69ee7b",
               "unlockText": "Llega al nivel 80 de honor.",
               "note": ""
             }
@@ -4134,8 +4148,8 @@
               "tintIndex": 1,
               "sourceID": 77096,
               "swatchColor": "#1faa74",
-              "imageFile": "art_51_hidden_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_misc_head_dragon_black_nightmare.png?b1b216",
+              "imageFile": "art_51_hidden_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Breath_of_the_Undying_Serpent.jpg?ed35da",
               "unlockText": "Tejedor de niebla (Monje): 'Aliento del dragón inmortal' — botín de los Dragones de la Pesadilla en la banda Pesadilla Esmeralda.",
               "note": ""
             },
@@ -4210,8 +4224,8 @@
               "tintIndex": 3,
               "sourceID": 77103,
               "swatchColor": "#ff4121",
-              "imageFile": "art_50_classic_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_jewelcrafting_taladitecrystal.png?fdad6c",
+              "imageFile": "art_50_classic_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Fists_of_the_Heavens3.jpg?3f24ec",
               "unlockText": "Recupera el Corazón de la Luz y llévalo a un lugar seguro, en la sede de tu clase.",
               "note": ""
             },
@@ -4219,8 +4233,8 @@
               "tintIndex": 4,
               "sourceID": 77104,
               "swatchColor": "#ffea4f",
-              "imageFile": "art_50_classic_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ui-charactercreate-classes_monk.png?3fcfc5",
+              "imageFile": "art_50_classic_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Fists_of_the_Heavens4.jpg?2a4322",
               "unlockText": "Completa tu primera gran campaña con la sede de tu clase.",
               "note": ""
             }
@@ -4238,8 +4252,8 @@
               "tintIndex": 1,
               "sourceID": 77108,
               "swatchColor": "#faff53",
-              "imageFile": "art_50_upgraded_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_bg_killxenemies_generalsroom.png?bc91ca",
+              "imageFile": "art_50_upgraded_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Al%27Akir%27s_Touch.jpg?c0d0a2",
               "unlockText": "Completa la campaña de la sede de la clase Monje.",
               "note": ""
             },
@@ -4247,8 +4261,8 @@
               "tintIndex": 2,
               "sourceID": 77106,
               "swatchColor": "#6cff60",
-              "imageFile": "art_50_upgraded_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ability_skyreach_empower.png?256b49",
+              "imageFile": "art_50_upgraded_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Al%27Akir%27s_Touch2.jpg?c515fd",
               "unlockText": "Completa la campaña de la sede de la clase Monje.",
               "note": ""
             },
@@ -4256,8 +4270,8 @@
               "tintIndex": 3,
               "sourceID": 77107,
               "swatchColor": "#ff5733",
-              "imageFile": "art_50_upgraded_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_artifact_tome01.png?fd7f79",
+              "imageFile": "art_50_upgraded_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Al%27Akir%27s_Touch3.jpg?c7cff2",
               "unlockText": "Completa la campaña de la sede de la clase Monje.",
               "note": ""
             },
@@ -4265,8 +4279,8 @@
               "tintIndex": 4,
               "sourceID": 77105,
               "swatchColor": "#3fb8e2",
-              "imageFile": "art_50_upgraded_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Trade_archaeology.png?53ce97",
+              "imageFile": "art_50_upgraded_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Al%27Akir%27s_Touch4.jpg?8c3e90",
               "unlockText": "Completa el logro \"Abrir aquí\".",
               "note": ""
             }
@@ -4284,8 +4298,8 @@
               "tintIndex": 1,
               "sourceID": 77109,
               "swatchColor": "#34e4ff",
-              "imageFile": "art_50_valorous_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_dungeon_utgardepinnacle_25man.png?b7e61f",
+              "imageFile": "art_50_valorous_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Spirit%27s_Reach.jpg?ac3ebf",
               "unlockText": "Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -4293,8 +4307,8 @@
               "tintIndex": 2,
               "sourceID": 77110,
               "swatchColor": "#fa3721",
-              "imageFile": "art_50_valorous_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_misc_stormdragonpurple.png?dae52f",
+              "imageFile": "art_50_valorous_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Spirit%27s_Reach2.jpg?cff8d7",
               "unlockText": "Completa el logro \"Monstruosidades desatadas\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -4302,8 +4316,8 @@
               "tintIndex": 3,
               "sourceID": 77111,
               "swatchColor": "#e5e5ff",
-              "imageFile": "art_50_valorous_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_challengemode_platinum.png?e0c498",
+              "imageFile": "art_50_valorous_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Spirit%27s_Reach3.jpg?3da0c1",
               "unlockText": "Completa una mazmorra mítica usando una piedra angular de nivel 5. + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -4311,8 +4325,8 @@
               "tintIndex": 4,
               "sourceID": 77112,
               "swatchColor": "#3fe264",
-              "imageFile": "art_50_valorous_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_helm_plate_legionquest100_b_01.png?80e777",
+              "imageFile": "art_50_valorous_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Spirit%27s_Reach4.jpg?d21d3d",
               "unlockText": "Completa el logro \"Gloria del héroe de Legion\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             }
@@ -4330,8 +4344,8 @@
               "tintIndex": 1,
               "sourceID": 77115,
               "swatchColor": "#e2443f",
-              "imageFile": "art_50_wartorn_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvptier2.png?dd7970",
+              "imageFile": "art_50_wartorn_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Shado-Pan_Legacy.jpg?4bcb86",
               "unlockText": "Participa en combate Jugador contra Jugador y llega al nivel 10 de honor.",
               "note": ""
             },
@@ -4339,8 +4353,8 @@
               "tintIndex": 2,
               "sourceID": 77114,
               "swatchColor": "#62ff46",
-              "imageFile": "art_50_wartorn_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier2.png?65229b",
+              "imageFile": "art_50_wartorn_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Shado-Pan_Legacy2.jpg?684453",
               "unlockText": "Llega al nivel 30 de honor.",
               "note": ""
             },
@@ -4348,8 +4362,8 @@
               "tintIndex": 3,
               "sourceID": 77113,
               "swatchColor": "#4e3fe2",
-              "imageFile": "art_50_wartorn_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier4.png?bc6ffd",
+              "imageFile": "art_50_wartorn_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Shado-Pan_Legacy3.jpg?6f7bf9",
               "unlockText": "Llega al nivel 50 de honor.",
               "note": ""
             },
@@ -4357,8 +4371,8 @@
               "tintIndex": 4,
               "sourceID": 77116,
               "swatchColor": "#fff04b",
-              "imageFile": "art_50_wartorn_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp3tier3.png?8e685b",
+              "imageFile": "art_50_wartorn_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Shado-Pan_Legacy4.jpg?dc45f0",
               "unlockText": "Llega al nivel 80 de honor.",
               "note": ""
             }
@@ -4376,8 +4390,8 @@
               "tintIndex": 1,
               "sourceID": 77117,
               "swatchColor": "#3fa3e2",
-              "imageFile": "art_50_hidden_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_hand_1h_artifactskywall_d_05.png?23bea1",
+              "imageFile": "art_50_hidden_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Stormfist.jpg?1cfadf",
               "unlockText": "Viajero del viento (Monje): 'El puño de la tormenta' — botín aleatorio del cofre final de la gesta Entrenamiento de los Marchitos en Suramar.",
               "note": ""
             },
@@ -5104,7 +5118,7 @@
               "swatchColor": "#23eb39",
               "imageFile": "art_2_hidden_1.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Corrupted_Remembrance.jpg?af734d",
-              "unlockText": "Reprensión: Desbloquea 'Corazón de corrupción' completando la cadena secreta del Nethermancer / libro de Alterac y pescando la filacteria de Nefarian.",
+              "unlockText": "Reprensión: Desbloquea 'Corazón de corrupción' completando la cadena secreta del libro de Alterac/Naxxramas y pescando la filacteria de Nefarian.",
               "note": ""
             },
             {
@@ -5662,8 +5676,8 @@
               "tintIndex": 3,
               "sourceID": 76175,
               "swatchColor": "#48dcc7",
-              "imageFile": "art_47_classic_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_jewelcrafting_taladitecrystal.png?fdad6c",
+              "imageFile": "art_47_classic_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Xal%27atath%2C_Blade_of_the_Black_Empire3.jpg?76d066",
               "unlockText": "Recupera el Corazón de la Luz y llévalo a un lugar seguro, en la sede de tu clase.",
               "note": ""
             },
@@ -5671,8 +5685,8 @@
               "tintIndex": 4,
               "sourceID": 76176,
               "swatchColor": "#ebf3f0",
-              "imageFile": "art_47_classic_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ui-charactercreate-classes_priest.png?fac4e0",
+              "imageFile": "art_47_classic_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Xal%27atath%2C_Blade_of_the_Black_Empire4.jpg?b5459d",
               "unlockText": "Completa tu primera gran campaña con la sede de tu clase.",
               "note": ""
             }
@@ -5690,8 +5704,8 @@
               "tintIndex": 1,
               "sourceID": 76179,
               "swatchColor": "#6b2bba",
-              "imageFile": "art_47_upgraded_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_bg_killxenemies_generalsroom.png?bc91ca",
+              "imageFile": "art_47_upgraded_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Embrace_of_the_Old_Gods.jpg?4adb61",
               "unlockText": "Completa la campaña de la sede de la clase Sacerdote.",
               "note": ""
             },
@@ -5699,8 +5713,8 @@
               "tintIndex": 2,
               "sourceID": 76178,
               "swatchColor": "#71e135",
-              "imageFile": "art_47_upgraded_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ability_skyreach_empower.png?256b49",
+              "imageFile": "art_47_upgraded_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Embrace_of_the_Old_Gods2.jpg?1a316f",
               "unlockText": "Completa la campaña de la sede de la clase Sacerdote.",
               "note": ""
             },
@@ -5708,8 +5722,8 @@
               "tintIndex": 3,
               "sourceID": 76177,
               "swatchColor": "#a1a690",
-              "imageFile": "art_47_upgraded_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_artifact_tome01.png?fd7f79",
+              "imageFile": "art_47_upgraded_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Embrace_of_the_Old_Gods3.jpg?68863d",
               "unlockText": "Completa la campaña de la sede de la clase Sacerdote.",
               "note": ""
             },
@@ -5717,8 +5731,8 @@
               "tintIndex": 4,
               "sourceID": 76180,
               "swatchColor": "#35e2d4",
-              "imageFile": "art_47_upgraded_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Trade_archaeology.png?53ce97",
+              "imageFile": "art_47_upgraded_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Embrace_of_the_Old_Gods4.jpg?f6392f",
               "unlockText": "Completa el logro \"Abrir aquí\".",
               "note": ""
             }
@@ -5736,8 +5750,8 @@
               "tintIndex": 1,
               "sourceID": 76184,
               "swatchColor": "#e71818",
-              "imageFile": "art_47_valorous_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_dungeon_utgardepinnacle_25man.png?b7e61f",
+              "imageFile": "art_47_valorous_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/The_Fallen_Blade.jpg?6292ab",
               "unlockText": "Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -5745,8 +5759,8 @@
               "tintIndex": 2,
               "sourceID": 76182,
               "swatchColor": "#2d9225",
-              "imageFile": "art_47_valorous_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_misc_stormdragonpurple.png?dae52f",
+              "imageFile": "art_47_valorous_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/The_Fallen_Blade2.jpg?efa8d2",
               "unlockText": "Completa el logro \"Monstruosidades desatadas\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -5754,8 +5768,8 @@
               "tintIndex": 3,
               "sourceID": 76183,
               "swatchColor": "#6a33b6",
-              "imageFile": "art_47_valorous_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_challengemode_platinum.png?e0c498",
+              "imageFile": "art_47_valorous_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/The_Fallen_Blade3.jpg?3b8957",
               "unlockText": "Completa una mazmorra mítica usando una piedra angular de nivel 5. + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -5763,8 +5777,8 @@
               "tintIndex": 4,
               "sourceID": 76181,
               "swatchColor": "#913c3c",
-              "imageFile": "art_47_valorous_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_helm_plate_legionquest100_b_01.png?80e777",
+              "imageFile": "art_47_valorous_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/The_Fallen_Blade4.jpg?b086d8",
               "unlockText": "Completa el logro \"Gloria del héroe de Legion\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             }
@@ -5782,8 +5796,8 @@
               "tintIndex": 1,
               "sourceID": 76186,
               "swatchColor": "#8840e4",
-              "imageFile": "art_47_wartorn_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvptier2.png?dd7970",
+              "imageFile": "art_47_wartorn_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Vision_of_Madness.jpg?969b62",
               "unlockText": "Participa en combate Jugador contra Jugador y llega al nivel 10 de honor.",
               "note": ""
             },
@@ -5791,8 +5805,8 @@
               "tintIndex": 2,
               "sourceID": 76185,
               "swatchColor": "#6ed033",
-              "imageFile": "art_47_wartorn_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier2.png?65229b",
+              "imageFile": "art_47_wartorn_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Vision_of_Madness2.jpg?19a68b",
               "unlockText": "Llega al nivel 30 de honor.",
               "note": ""
             },
@@ -5800,8 +5814,8 @@
               "tintIndex": 3,
               "sourceID": 76187,
               "swatchColor": "#42ddc5",
-              "imageFile": "art_47_wartorn_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier4.png?bc6ffd",
+              "imageFile": "art_47_wartorn_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Vision_of_Madness3.jpg?d3006f",
               "unlockText": "Llega al nivel 50 de honor.",
               "note": ""
             },
@@ -5809,8 +5823,8 @@
               "tintIndex": 4,
               "sourceID": 76188,
               "swatchColor": "#ffffff",
-              "imageFile": "art_47_wartorn_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp3tier3.png?8e685b",
+              "imageFile": "art_47_wartorn_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Vision_of_Madness4.jpg?f287d9",
               "unlockText": "Llega al nivel 80 de honor.",
               "note": ""
             }
@@ -5828,8 +5842,8 @@
               "tintIndex": 1,
               "sourceID": 80709,
               "swatchColor": "#f69703",
-              "imageFile": "art_47_hidden_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_knife_1h_artifactcthun_d_06.png?b5136c",
+              "imageFile": "art_47_hidden_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Claw_of_N%27Zoth.jpg?bb053d",
               "unlockText": "Sombra (Sacerdote): 'Garra de N'Zoth' — botín de Il'gynoth en la banda Pesadilla Esmeralda.",
               "note": ""
             },
@@ -6388,8 +6402,8 @@
               "tintIndex": 3,
               "sourceID": 73504,
               "swatchColor": "#704ac6",
-              "imageFile": "art_17_classic_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_jewelcrafting_taladitecrystal.png?fdad6c",
+              "imageFile": "art_17_classic_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Fangs_of_the_Devourer3.jpg?9c5ef8",
               "unlockText": "Recupera el Corazón de la Luz y llévalo a un lugar seguro, en la sede de tu clase.",
               "note": ""
             },
@@ -6397,8 +6411,8 @@
               "tintIndex": 4,
               "sourceID": 73505,
               "swatchColor": "#3adade",
-              "imageFile": "art_17_classic_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ui-charactercreate-classes_rogue.png?54c622",
+              "imageFile": "art_17_classic_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Fangs_of_the_Devourer4.jpg?1b88db",
               "unlockText": "Completa tu primera gran campaña con la sede de tu clase.",
               "note": ""
             }
@@ -6416,8 +6430,8 @@
               "tintIndex": 1,
               "sourceID": 73512,
               "swatchColor": "#763ddb",
-              "imageFile": "art_17_upgraded_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_bg_killxenemies_generalsroom.png?bc91ca",
+              "imageFile": "art_17_upgraded_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Shadowblade.jpg?f8f05a",
               "unlockText": "Completa la campaña de la sede de la clase Pícaro.",
               "note": ""
             },
@@ -6425,8 +6439,8 @@
               "tintIndex": 2,
               "sourceID": 73511,
               "swatchColor": "#416ae0",
-              "imageFile": "art_17_upgraded_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Ability_skyreach_empower.png?256b49",
+              "imageFile": "art_17_upgraded_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Shadowblade2.jpg?bee9a8",
               "unlockText": "Completa la campaña de la sede de la clase Pícaro.",
               "note": ""
             },
@@ -6434,8 +6448,8 @@
               "tintIndex": 3,
               "sourceID": 73510,
               "swatchColor": "#6ee131",
-              "imageFile": "art_17_upgraded_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_artifact_tome01.png?fd7f79",
+              "imageFile": "art_17_upgraded_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Shadowblade3.jpg?710341",
               "unlockText": "Completa la campaña de la sede de la clase Pícaro.",
               "note": ""
             },
@@ -6443,8 +6457,8 @@
               "tintIndex": 4,
               "sourceID": 73513,
               "swatchColor": "#3ce0e5",
-              "imageFile": "art_17_upgraded_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Trade_archaeology.png?53ce97",
+              "imageFile": "art_17_upgraded_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Shadowblade4.jpg?a2fd09",
               "unlockText": "Completa el logro \"Abrir aquí\".",
               "note": ""
             }
@@ -6462,8 +6476,8 @@
               "tintIndex": 1,
               "sourceID": 73506,
               "swatchColor": "#84e23b",
-              "imageFile": "art_17_valorous_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_dungeon_utgardepinnacle_25man.png?b7e61f",
+              "imageFile": "art_17_valorous_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Demon%27s_Embrace.jpg?fb4b1b",
               "unlockText": "Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -6471,8 +6485,8 @@
               "tintIndex": 2,
               "sourceID": 73507,
               "swatchColor": "#46e8e5",
-              "imageFile": "art_17_valorous_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_misc_stormdragonpurple.png?dae52f",
+              "imageFile": "art_17_valorous_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Demon%27s_Embrace2.jpg?ca67e3",
               "unlockText": "Completa el logro \"Monstruosidades desatadas\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -6480,8 +6494,8 @@
               "tintIndex": 3,
               "sourceID": 73508,
               "swatchColor": "#7a36d9",
-              "imageFile": "art_17_valorous_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_challengemode_platinum.png?e0c498",
+              "imageFile": "art_17_valorous_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Demon%27s_Embrace3.jpg?a681cb",
               "unlockText": "Completa una mazmorra mítica usando una piedra angular de nivel 5. + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             },
@@ -6489,8 +6503,8 @@
               "tintIndex": 4,
               "sourceID": 73509,
               "swatchColor": "#e7ed26",
-              "imageFile": "art_17_valorous_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Inv_helm_plate_legionquest100_b_01.png?80e777",
+              "imageFile": "art_17_valorous_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Demon%27s_Embrace4.jpg?8291d0",
               "unlockText": "Completa el logro \"Gloria del héroe de Legion\". + Completa la cadena de misiones \"Equilibrio de poderes\".",
               "note": ""
             }
@@ -6508,8 +6522,8 @@
               "tintIndex": 1,
               "sourceID": 73516,
               "swatchColor": "#e91c1c",
-              "imageFile": "art_17_wartorn_1.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvptier2.png?dd7970",
+              "imageFile": "art_17_wartorn_1.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Bloodfeaster.jpg?71d312",
               "unlockText": "Participa en combate Jugador contra Jugador y llega al nivel 10 de honor.",
               "note": ""
             },
@@ -6517,8 +6531,8 @@
               "tintIndex": 2,
               "sourceID": 73515,
               "swatchColor": "#551bae",
-              "imageFile": "art_17_wartorn_2.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier2.png?65229b",
+              "imageFile": "art_17_wartorn_2.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Bloodfeaster2.jpg?63eac8",
               "unlockText": "Llega al nivel 30 de honor.",
               "note": ""
             },
@@ -6526,8 +6540,8 @@
               "tintIndex": 3,
               "sourceID": 73514,
               "swatchColor": "#20d648",
-              "imageFile": "art_17_wartorn_3.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp2tier4.png?bc6ffd",
+              "imageFile": "art_17_wartorn_3.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Bloodfeaster3.jpg?8957d5",
               "unlockText": "Llega al nivel 50 de honor.",
               "note": ""
             },
@@ -6535,8 +6549,8 @@
               "tintIndex": 4,
               "sourceID": 73517,
               "swatchColor": "#2f9186",
-              "imageFile": "art_17_wartorn_4.png",
-              "imageUrl": "https://warcraft.wiki.gg/images/Achievement_legionpvp3tier3.png?8e685b",
+              "imageFile": "art_17_wartorn_4.jpg",
+              "imageUrl": "https://warcraft.wiki.gg/images/Bloodfeaster4.jpg?237ea5",
               "unlockText": "Llega al nivel 80 de honor.",
               "note": ""
             }
@@ -7492,20 +7506,20 @@
             },
             {
               "tintIndex": 3,
-              "sourceID": 76838,
-              "swatchColor": "#f60910",
+              "sourceID": 76837,
+              "swatchColor": "#622c9a",
               "imageFile": "art_39_wartorn_3.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Death%27s_Hand3.jpg?9970ca",
-              "unlockText": "Llega al nivel 80 de honor.",
+              "unlockText": "Llega al nivel 50 de honor.",
               "note": ""
             },
             {
               "tintIndex": 4,
-              "sourceID": 76837,
-              "swatchColor": "#622c9a",
+              "sourceID": 76838,
+              "swatchColor": "#f60910",
               "imageFile": "art_39_wartorn_4.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Death%27s_Hand4.jpg?6dc06e",
-              "unlockText": "Llega al nivel 50 de honor.",
+              "unlockText": "Llega al nivel 80 de honor.",
               "note": ""
             }
           ]
@@ -7538,20 +7552,20 @@
             },
             {
               "tintIndex": 3,
-              "sourceID": 76831,
-              "swatchColor": "#2229e5",
+              "sourceID": 76833,
+              "swatchColor": "#f02d2d",
               "imageFile": "art_39_hidden_3.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Fate%27s_End3.jpg?c73716",
-              "unlockText": "Mata a 1000 jugadores enemigos tras desbloquear una apariencia de artefacto oculta.",
+              "unlockText": "Completa 200 misiones del mundo tras desbloquear una apariencia de artefacto oculta.",
               "note": ""
             },
             {
               "tintIndex": 4,
-              "sourceID": 76833,
-              "swatchColor": "#f02d2d",
+              "sourceID": 76831,
+              "swatchColor": "#2229e5",
               "imageFile": "art_39_hidden_4.jpg",
               "imageUrl": "https://warcraft.wiki.gg/images/Fate%27s_End4.jpg?7e36a1",
-              "unlockText": "Completa 200 misiones del mundo tras desbloquear una apariencia de artefacto oculta.",
+              "unlockText": "Mata a 1000 jugadores enemigos tras desbloquear una apariencia de artefacto oculta.",
               "note": ""
             }
           ]

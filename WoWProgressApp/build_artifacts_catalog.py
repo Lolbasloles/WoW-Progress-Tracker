@@ -61,9 +61,9 @@ ARTIFACT_PRIMARY_ITEMS: dict[int, int] = {
 
 # Spanish Hidden Appearance Base (Tint 1) unlock guides per Artifact.ID
 HIDDEN_BASE_GUIDES_ES: dict[int, str] = {
-    2: "Reprensión: Desbloquea 'Corazón de corrupción' completando la cadena secreta del Nethermancer / libro de Alterac y pescando la filacteria de Nefarian.",
-    3: "Devastación: Objeto 'Apariencia del Caminamuerte' — cae de Caída (murciélago raro) planeando desde lo alto del Nido en Suramar (requiere Conocimiento/cadena DH).",
-    4: "Arcano: 'El bastón del lanomántico' — tras activar la misión diaria de polimorfar criaturas, habla con Cote 'Pastor' Metcalf en Tormenta/Sede.",
+    2: "Reprensión: Desbloquea 'Corazón de corrupción' completando la cadena secreta del libro de Alterac/Naxxramas y pescando la filacteria de Nefarian.",
+    3: "Devastación: Objeto 'Apariencia del Caminamuerte' — cae de Ocaso (murciélago raro) planeando desde lo alto del Nido en Suramar (requiere Conocimiento/cadena DH).",
+    4: "Arcano: 'El bastón del lanomántico' — tras activar la misión diaria de polimorfar criaturas, habla con Cote 'Pastor' Metcalf en Tormenheim / Dalaran.",
     11: "Protección (Guerrero): 'Placa ardiente del Rompemundos' — aparece en un cofre dentro de la Cámara de Neltharion (Monte Alto) con posibilidad diaria al entrar.",
     12: "Escarcha (DK): 'Runas del oscurecimiento' — botín del jefe de mundo Los Robaalmas en Tormenheim.",
     13: "Restauración (Druida): 'Bellota del Eterno' — botín aleatorio de los cultivos de Perpetuo (avance de la Sede de Clase Druida).",
@@ -94,7 +94,7 @@ HIDDEN_BASE_GUIDES_ES: dict[int, str] = {
     55: "Puntería (Cazador): 'Notas de Syriel Ocaso de Luna' — se compra a Veridis Fallon en Azsuna al alcanzar Venerado con la Corte de Farondis.",
     56: "Bestias (Cazador): 'Diseños del gran arquitecto' — se compra directamente al vendedor Hobart Arreos de Pólvora (Ingeniería) en Dalaran.",
     57: "Guardián (Druida): 'Marca del guardián de la arboleda' — botín directo de Ursoc en la banda Pesadilla Esmeralda.",
-    58: "Feral (Druida): 'Pluma del espíritu lunar' — escucha los chillidos diarios en el Sueño Esmeralda y activa las 3 piedras lunares en zonas de Kal/EK.",
+    58: "Feral (Druida): 'Pluma del espíritu lunar' — escucha los chillidos diarios en el Sueño Esmeralda y activa las 3 piedras lunares en Kalimdor y Reinos del Este.",
     59: "Equilibrio (Druida): 'La floración del sol' — combina la Semilla de fuego solar (Exaltado con Tejesueños) + Savia pura de Shaladrassil (Corazón Pesadilla).",
     60: "Venganza (Cazador de demonios): 'Baluarte del celador férreo' — botín del jefe invocado con el avance de Sede 'Vacío Abisal'.",
 }
@@ -196,14 +196,17 @@ def parse_wiki_galleries(wiki_page: str) -> dict[str, list[dict[str, str]]]:
             continue
         imgs: list[dict[str, str]] = []
         for li in re.findall(r'<li class="gallerybox".*?</li>', sec_body, flags=re.S):
-            ss = re.search(r'srcset="([^"]+)"', li)
-            sr = re.search(r'<img[^>]+src="([^"]+)"', li)
+            thumb_m = re.search(r'<div class="thumb".*?(?=<div class="gallerytext">|$)', li, flags=re.S)
+            thumb_html = thumb_m.group(0) if thumb_m else li
+            ss = re.search(r'srcset="([^"]+)"', thumb_html)
+            sr = re.search(r'<img[^>]+src="([^"]+)"', thumb_html)
             img_url = ""
+            if sr:
+                img_url = sr.group(1)
             if ss:
                 parts = [p.strip().split(" ")[0] for p in ss.group(1).split(",")]
-                img_url = parts[-1]
-            elif sr:
-                img_url = sr.group(1)
+                if parts:
+                    img_url = parts[-1]
             if "/thumb/" in img_url:
                 img_url = re.sub(r"/images/thumb/([^/]+)/[^?]+", r"/images/\1", img_url)
             if img_url.startswith("/"):
@@ -315,15 +318,40 @@ def build_catalog() -> dict[str, Any]:
                 key=lambda z: int(z["DisplayIndex"]),
             )[:4]
 
+            # Normalize tint ordering against canonical Wiki order for sets with swapped DB2 DisplayIndex (e.g. Ulthalesh #39)
+            if cat == "wartorn" and len(db_tints) == 4:
+                def _honor_key(row: dict[str, str]) -> int:
+                    desc = conds.get(row.get("UnlockPlayerConditionID", ""), {}).get("Failure_description_lang", "")
+                    m_h = re.search(r"nivel\s+(\d+)\s+de\s+honor", desc.lower())
+                    return int(m_h.group(1)) if m_h else 999
+                db_tints.sort(key=_honor_key)
+            elif cat == "hidden" and len(db_tints) == 4:
+                def _hidden_key(row: dict[str, str]) -> tuple[int, int]:
+                    desc = conds.get(row.get("UnlockPlayerConditionID", ""), {}).get("Failure_description_lang", "").lower()
+                    if "30 mazmorras" in desc:
+                        return (1, 0)
+                    if "200 misiones" in desc:
+                        return (2, 0)
+                    if "1000 jugadores" in desc:
+                        return (3, 0)
+                    return (0, int(row["DisplayIndex"]))
+                db_tints.sort(key=_hidden_key)
+
             tints_out: list[dict[str, Any]] = []
             # Druid Feral & Guardian Classic galleries have 4 racial default images (0..3) + tints 2..4 at indices 4..6
             if cat == "classic" and len(wiki_imgs) == 7 and len(db_tints) == 4:
                 racial_labels = [
-                    " (Elfo de la noche)",
-                    " (Tauren / Monte Alto)",
-                    " (Huargen / Kul Tiras)",
-                    " (Trol / Zandalari)",
+                    "Elfo de la noche",
+                    "Tauren / Monte Alto",
+                    "Huargen / Kul Tiras",
+                    "Trol / Zandalari",
                 ]
+                classic_fallbacks = {
+                    1: "Completa la misión inicial de obtención de este artefacto en Legion.",
+                    2: "Recupera uno de los Pilares de la Creación.",
+                    3: "Recupera el Corazón de la Luz y llévalo a un lugar seguro, en la sede de tu clase.",
+                    4: "Completa tu primera gran campaña con la sede de tu clase.",
+                }
                 mapped_pairs = [
                     (db_tints[0], wiki_imgs[0], 1, racial_labels[0]),
                     (db_tints[0], wiki_imgs[1], 1, racial_labels[1]),
@@ -333,7 +361,7 @@ def build_catalog() -> dict[str, Any]:
                     (db_tints[2], wiki_imgs[5], 3, ""),
                     (db_tints[3], wiki_imgs[6], 4, ""),
                 ]
-                for idx_img, (db_t, w_img, real_tint_idx, race_suffix) in enumerate(mapped_pairs):
+                for idx_img, (db_t, w_img, real_tint_idx, race_note) in enumerate(mapped_pairs):
                     img_url = w_img.get("url", "")
                     ext = ".png" if ".png" in img_url.lower() else ".jpg"
                     img_file = f"art_{art_id}_{cat}_{idx_img + 1}{ext}" if img_url else ""
@@ -342,7 +370,11 @@ def build_catalog() -> dict[str, Any]:
                     mod_id = db_t.get("ItemAppearanceModifierID", "")
                     src_id = item_mods.get(mod_id)
                     cond = conds.get(db_t.get("UnlockPlayerConditionID", ""), {})
-                    cond_es = clean_cond_text(cond.get("Failure_description_lang", ""), cls_name, cat, real_tint_idx, art_id) + race_suffix
+                    cond_es = clean_cond_text(cond.get("Failure_description_lang", ""), cls_name, cat, real_tint_idx, art_id)
+                    if not cond_es:
+                        cond_es = classic_fallbacks.get(real_tint_idx, "")
+                    if race_note:
+                        cond_es = f"{cond_es} ({race_note})"
                     swatch_raw = int(db_t.get("UiSwatchColor") or 0)
                     swatch_hex = f"#{swatch_raw & 0xFFFFFF:06x}" if swatch_raw else "#d2a8ff"
                     tints_out.append(
@@ -353,7 +385,8 @@ def build_catalog() -> dict[str, Any]:
                             "imageFile": img_file,
                             "imageUrl": img_url,
                             "unlockText": cond_es,
-                            "note": race_suffix.strip(" ()"),
+                            "note": race_note,
+                            "isExtraVariant": idx_img in (1, 2, 3),
                         }
                     )
             else:

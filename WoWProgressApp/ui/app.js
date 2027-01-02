@@ -63,6 +63,7 @@ const REACTION_COLORS = {
 const state = {
   db: { account: {}, characters: {} },
   config: {},
+  detectedFiles: [],
   mediaSummary: {},
   mediaCache: {},
   selectedKey: null,
@@ -70,15 +71,20 @@ const state = {
   searchQuery: "",
   sortBy: "level",
   repQuery: "",
+  personalBankQuery: "",
   globalBankQuery: "",
+  globalBankOwner: "all",
   viewMode: "render", // "render" | "avatar"
   syncPollTimer: null,
   artifactsData: null,
-  artClassFilter: "ALL",
+  selectedArtifactId: null,
   artCatFilter: "all",
   artStatusFilter: "all",
+  artScopeFilter: "all",
   artSearch: "",
   selectedTints: {},
+  modalCtx: null, // { artId, cat, idx }
+  modalZoomed: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -144,14 +150,35 @@ function setStatus(text) {
 }
 
 let toastTimer = null;
-function showToast(text, durationMs = 3400) {
+function showToast(text, durationMs = 3400, variant = "info") {
   const el = $("toast");
   el.textContent = text;
-  el.classList.remove("hidden");
+  el.classList.remove("hidden", "toast-ok", "toast-err");
+  if (variant === "ok") el.classList.add("toast-ok");
+  if (variant === "err") el.classList.add("toast-err");
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     el.classList.add("hidden");
   }, durationMs);
+}
+
+function showModalAlert(text, ok = true) {
+  const box = $("modalInlineStatus");
+  if (!box) return;
+  box.textContent = text;
+  box.classList.remove("hidden", "ok", "err");
+  box.classList.add(ok ? "ok" : "err");
+}
+
+function switchMainTab(tabName) {
+  document.querySelectorAll(".nav-pill").forEach((b) => {
+    const active = b.dataset.tab === tabName;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  document.querySelectorAll(".main-content").forEach((panel) => {
+    panel.classList.toggle("active", panel.id === `tab-${tabName}`);
+  });
 }
 
 async function apiJson(url, options = {}) {
@@ -187,6 +214,7 @@ async function loadInitialData() {
 function applyServerPayload(data) {
   state.db = data.db || { account: {}, characters: {} };
   state.config = data.config || {};
+  state.detectedFiles = toList(data.detected_files);
   state.mediaSummary = data.media_summary || {};
   for (const [k, info] of Object.entries(state.mediaSummary)) {
     state.mediaCache[k] = info;
@@ -245,12 +273,15 @@ function renderKpis() {
   const wbGold = Number(acc.warbandGold || 0);
   let charsGold = 0;
   let lv80Count = 0;
+  let lv90Count = 0;
   let totalBadges = 0;
 
   for (const v of Object.values(chars)) {
     const b = v.basic || {};
     charsGold += Number(b.gold || 0);
-    if (Number(b.level || 0) >= 80) lv80Count += 1;
+    const lvl = Number(b.level || 0);
+    if (lvl >= 80) lv80Count += 1;
+    if (lvl >= 90) lv90Count += 1;
     for (const c of toList(v.currencies)) {
       if (c && Number(c.currencyID) === 1166) {
         totalBadges += Number(c.quantity || 0);
@@ -264,7 +295,7 @@ function renderKpis() {
   $("kpiCharsGold").textContent = fmtGold(charsGold);
   $("kpiMounts").textContent = fmtInt(acc.mountsCollected || 0);
   $("kpiAch").textContent = fmtInt(acc.completedAchievementsCount || 0);
-  $("kpiMentors").textContent = `${Math.min(lv80Count, 5)} / 5`;
+  $("kpiMentors").textContent = `${Math.min(lv80Count, 5)}/5 · ${Math.min(lv90Count, 5)}/5`;
   $("kpiBadges").textContent = fmtInt(totalBadges);
 }
 
@@ -292,6 +323,13 @@ function getFilteredSortedChars() {
     }
     if (state.sortBy === "name") {
       return kA.localeCompare(kB, "es");
+    }
+    if (state.sortBy === "realm") {
+      return (
+        String(ba.realm || "").localeCompare(String(bb.realm || ""), "es") ||
+        (Number(bb.level || 0) - Number(ba.level || 0)) ||
+        kA.localeCompare(kB, "es")
+      );
     }
     // default: level desc, ilvl desc, gold desc
     return (
@@ -840,19 +878,31 @@ function renderSubBank(cdata) {
   }
 
   html += `
-    <div class="section-title">Banco personal (${items.length} objetos) · ${esc(bank.lastUpdated || "Sin escanear aún")}</div>
-    <div class="table-list">
+    <div class="subpanel-toolbar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;">
+      <div class="section-title" style="margin:0;">Banco personal (${items.length} objetos) · ${esc(bank.lastUpdated || "Sin escanear aún")}</div>
+      ${items.length > 0 ? `<input type="text" id="personalBankSearch" class="input" style="max-width:260px;" value="${esc(state.personalBankQuery)}" placeholder="Filtrar banco personal..." />` : ""}
+    </div>
+    <div class="table-list" id="personalBankList">
   `;
+  const pq = state.personalBankQuery.trim().toLowerCase();
+  const sortedBank = [...items].sort((a, b) => (Number(b.quality ?? 1) - Number(a.quality ?? 1)) || (Number(b.count || 1) - Number(a.count || 1)));
+  const visibleBank = pq ? sortedBank.filter((it) => `${it.name || ""} ${it.itemID || ""}`.toLowerCase().includes(pq)) : sortedBank;
+
   if (items.length === 0) {
-    html += `<div class="muted">Abre tu banco en el juego con el addon activo para guardar el contenido.</div>`;
+    html += `<div class="info-card muted">Abre tu banco en el juego con el addon activo para guardar los objetos de este personaje.</div>`;
+  } else if (visibleBank.length === 0) {
+    html += `<div class="muted">Ningún objeto del banco personal coincide con "${esc(state.personalBankQuery)}".</div>`;
   } else {
-    for (const it of items) {
+    for (const it of visibleBank) {
       const q = Number(it.quality ?? 1);
       const qColor = QUALITY_COLORS[q] || "#ffffff";
       const qName = QUALITY_NAMES[q] || String(q);
       html += `
-        <div class="row-card">
-          <strong style="color:${qColor}">${esc(it.name || "Objeto")}</strong>
+        <div class="row-card" style="--row-accent:${qColor}">
+          <div>
+            <strong style="color:${qColor}">${esc(it.name || "Objeto")}</strong>
+            <span class="muted" style="margin-left:8px;">ID ${esc(it.itemID || "—")}</span>
+          </div>
           <div style="display:flex;align-items:center;gap:10px;">
             <span class="tag" style="color:${qColor}">${esc(qName)}</span>
             <span class="gold-text">x${fmtInt(it.count || 1)}</span>
@@ -863,6 +913,19 @@ function renderSubBank(cdata) {
   }
   html += `</div>`;
   container.innerHTML = html;
+
+  const pbInput = $("personalBankSearch");
+  if (pbInput) {
+    pbInput.addEventListener("input", (e) => {
+      state.personalBankQuery = e.target.value;
+      renderSubBank(cdata);
+      const next = $("personalBankSearch");
+      if (next) {
+        next.focus();
+        next.setSelectionRange(next.value.length, next.value.length);
+      }
+    });
+  }
 }
 
 /* ---------------- Tab 2: Gold & Global Banks ---------------- */
@@ -874,6 +937,7 @@ function renderBanksTab() {
 
   const rows = [
     {
+      charKey: null,
       label: "Banco de Banda Guerrera",
       sub: "Compartido entre toda la cuenta",
       gold: wbGold,
@@ -881,36 +945,71 @@ function renderBanksTab() {
     },
   ];
 
+  let totalAccountGold = wbGold;
+  const ownersWithItems = [];
   for (const [key, cdata] of Object.entries(chars)) {
     const b = cdata.basic || {};
+    const g = Number(b.gold || 0);
+    totalAccountGold += g;
     rows.push({
+      charKey: key,
       label: key,
       sub: `${b.class || ""} · ${getFactionLabel(b.faction)}`,
-      gold: Number(b.gold || 0),
+      gold: g,
       color: CLASS_COLORS[b.classFile] || "#58a6ff",
     });
+    if (toList(cdata.bank?.items).length > 0) {
+      ownersWithItems.push(key);
+    }
+  }
+
+  $("banksTotalGold").textContent = `Total: ${fmtGold(totalAccountGold)}`;
+
+  // Populate owner dropdown cleanly
+  const ownerSel = $("globalBankOwner");
+  if (ownerSel) {
+    const prev = state.globalBankOwner;
+    let optHtml = `<option value="all">Todos los bancos</option><option value="warband">Solo Banda Guerrera</option>`;
+    for (const ok of ownersWithItems.sort((a, b) => a.localeCompare(b, "es"))) {
+      optHtml += `<option value="${esc(ok)}">${esc(ok)}</option>`;
+    }
+    ownerSel.innerHTML = optHtml;
+    ownerSel.value = [...ownerSel.options].some((o) => o.value === prev) ? prev : "all";
+    state.globalBankOwner = ownerSel.value;
   }
 
   const maxGold = Math.max(1, ...rows.map((r) => r.gold));
+  const denomTotal = Math.max(1, totalAccountGold);
   rows.sort((a, b) => b.gold - a.gold);
 
   $("goldBreakdown").innerHTML = rows
     .map((r) => {
-      const pct = Math.max(r.gold > 0 ? 3 : 0, Math.round((r.gold / maxGold) * 100));
+      const barPct = Math.max(r.gold > 0 ? 3 : 0, Math.round((r.gold / maxGold) * 100));
+      const sharePct = ((r.gold / denomTotal) * 100).toFixed(1);
       return `
-        <div class="gold-row">
+        <div class="gold-row ${r.charKey ? "clickable" : ""}" data-charkey="${esc(r.charKey || "")}" title="${r.charKey ? "Click para ver este personaje" : ""}">
           <div class="gold-row-top">
             <span style="color:${r.color}">${esc(r.label)}</span>
-            <span class="gold-text">${fmtGold(r.gold)}</span>
+            <span class="gold-text">${fmtGold(r.gold)} <span class="muted">(${sharePct}%)</span></span>
           </div>
           <div class="progress-track">
-            <div class="progress-fill" style="width:${pct}%;background:${r.color};"></div>
+            <div class="progress-fill" style="width:${barPct}%;background:${r.color};"></div>
           </div>
           <div class="rep-sub"><span>${esc(r.sub)}</span></div>
         </div>
       `;
     })
     .join("");
+
+  $("goldBreakdown").querySelectorAll(".gold-row.clickable").forEach((el) => {
+    el.addEventListener("click", () => {
+      const ck = el.dataset.charkey;
+      if (ck) {
+        switchMainTab("chars");
+        selectCharacter(ck);
+      }
+    });
+  });
 
   renderGlobalBank();
 }
@@ -919,26 +1018,37 @@ function renderGlobalBank() {
   const acc = state.db.account || {};
   const chars = state.db.characters || {};
   const q = state.globalBankQuery.trim().toLowerCase();
+  const ownerFilter = state.globalBankOwner || "all";
 
   const items = [];
   for (const it of toList(acc.warbandBank?.items)) {
-    if (it) items.push({ ...it, owner: "Banco Banda Guerrera" });
+    if (it) items.push({ ...it, owner: "Banco Banda Guerrera", ownerKey: "warband" });
   }
   for (const [key, cdata] of Object.entries(chars)) {
     for (const it of toList(cdata.bank?.items)) {
-      if (it) items.push({ ...it, owner: key });
+      if (it) items.push({ ...it, owner: key, ownerKey: key });
     }
   }
 
-  items.sort((a, b) => Number(b.count || 1) - Number(a.count || 1));
-  const filtered = q
-    ? items.filter((it) => `${it.name || ""} ${it.owner} ${it.itemID || ""}`.toLowerCase().includes(q))
-    : items;
+  items.sort((a, b) => (Number(b.count || 1) - Number(a.count || 1)) || (Number(b.quality ?? 1) - Number(a.quality ?? 1)));
+  const filtered = items.filter((it) => {
+    if (ownerFilter !== "all" && it.ownerKey !== ownerFilter) return false;
+    if (q && !`${it.name || ""} ${it.owner} ${it.itemID || ""}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
 
-  $("globalBankCount").textContent = `${filtered.length} objetos`;
+  $("globalBankCount").textContent =
+    filtered.length > 400
+      ? `Mostrando 400 de ${filtered.length} objetos (afina la búsqueda)`
+      : `${filtered.length} objetos`;
+
+  if (items.length === 0) {
+    $("globalBankTable").innerHTML = `<div class="info-card muted">Todavía no has escaneado ningún banco. Abre el banco o Banco de Banda Guerrera en el juego con el addon activo.</div>`;
+    return;
+  }
 
   if (filtered.length === 0) {
-    $("globalBankTable").innerHTML = `<div class="muted">No hay objetos guardados que coincidan.</div>`;
+    $("globalBankTable").innerHTML = `<div class="muted">No hay objetos guardados que coincidan con el filtro actual.</div>`;
     return;
   }
 
@@ -948,7 +1058,7 @@ function renderGlobalBank() {
       const qual = Number(it.quality ?? 1);
       const qColor = QUALITY_COLORS[qual] || "#ffffff";
       return `
-        <div class="row-card">
+        <div class="row-card" style="--row-accent:${qColor}">
           <div>
             <strong style="color:${qColor}">${esc(it.name || "Objeto")}</strong>
             <span class="muted" style="margin-left:8px;">ID ${esc(it.itemID || "—")}</span>
@@ -1002,13 +1112,14 @@ function renderGoalsTab() {
             const lvl = Number(v.basic?.level || 0);
             const clsColor = CLASS_COLORS[v.basic?.classFile] || "#e6edf3";
             return `
-              <div class="row-card">
+              <div class="row-card" style="--row-accent:${lvl >= 80 ? "#3fb950" : clsColor}">
                 <span style="color:${clsColor};font-weight:600;">${esc(k)}</span>
                 <span class="tag ${lvl >= 80 ? "ok" : ""}">Nv. ${lvl}</span>
               </div>
             `;
           })
           .join("")}
+        ${allEntries.length > 6 ? `<div class="muted" style="text-align:right;font-size:11px;">+ ${allEntries.length - 6} personajes más</div>` : ""}
       </div>
     </div>
   `;
@@ -1028,14 +1139,18 @@ function renderGoalsTab() {
     { id: 1948, name: "Valarjar", req: 7, reqLbl: "Venerado" },
   ].map((spec) => {
     let best = null;
-    for (const v of Object.values(chars)) {
+    let bestChar = "";
+    for (const [ck, v] of Object.entries(chars)) {
       for (const r of toList(v.reputations)) {
         if (r && Number(r.factionID) === spec.id) {
-          if (!best || Number(r.reaction || 0) > Number(best.reaction || 0)) best = r;
+          if (!best || Number(r.reaction || 0) > Number(best.reaction || 0)) {
+            best = r;
+            bestChar = ck;
+          }
         }
       }
     }
-    return { ...spec, entry: best };
+    return { ...spec, entry: best, bestChar };
   });
 
   const bopCard = `
@@ -1050,7 +1165,7 @@ function renderGoalsTab() {
         ${bopChecks
           .map(
             ([lbl, done]) => `
-            <div class="row-card">
+            <div class="row-card" style="--row-accent:${done ? "#3fb950" : "#d29922"}">
               <span>${esc(lbl)}</span>
               <span class="tag ${done ? "ok" : "warn"}">${done ? "LISTO" : "PENDIENTE"}</span>
             </div>`
@@ -1062,13 +1177,14 @@ function renderGoalsTab() {
         ${bopReps
           .map((item) => {
             if (!item.entry) {
-              return `<div class="row-card"><span>${esc(item.name)} (pide ${item.reqLbl})</span><span class="tag warn">Sin datos</span></div>`;
+              return `<div class="row-card" style="--row-accent:#d29922"><span>${esc(item.name)} (pide ${item.reqLbl})</span><span class="tag warn">Sin datos</span></div>`;
             }
             const react = Number(item.entry.reaction || 4);
             const ok = react >= item.req;
+            const ownerSub = item.bestChar ? ` · <span class="muted">${esc(item.bestChar)}</span>` : "";
             return `
-              <div class="row-card">
-                <span>${esc(item.name)} · pide ${item.reqLbl}</span>
+              <div class="row-card" style="--row-accent:${ok ? "#3fb950" : "#d29922"}">
+                <span>${esc(item.name)} · pide ${item.reqLbl}${ownerSub}</span>
                 <span class="tag ${ok ? "ok" : "warn"}">${esc(REACTION_NAMES[react] || react)} (${ok ? "Cumple" : "Falta"})</span>
               </div>
             `;
@@ -1148,16 +1264,25 @@ function renderGoalsTab() {
   $("goalsContainer").innerHTML = mentorsCard + bopCard + badgesCard + scanCard;
 }
 
-/* ---------------- Legion Artifacts Showcase & Tracker ---------------- */
+/* ---------------- Legion Artifacts Master-Detail Showcase ---------------- */
+
+const SHORT_SCOPE_LABEL = {
+  class: "Por clase",
+  account: "100% Cuenta",
+  mixed: "1-3 Clase · 4 Cuenta",
+};
 
 async function loadArtifactsData() {
   try {
     const data = await apiJson("/api/artifacts");
     state.artifactsData = data;
+    if (!state.selectedArtifactId && toList(data.artifacts).length > 0) {
+      state.selectedArtifactId = data.artifacts[0].id;
+    }
     renderArtifactsSection();
   } catch (err) {
-    const grid = $("artifactsGrid");
-    if (grid) grid.innerHTML = `<div class="muted">No se pudo cargar el catálogo de artefactos: ${esc(err.message)}</div>`;
+    const stack = $("artSetsStack");
+    if (stack) stack.innerHTML = `<div class="info-card muted">No se pudo cargar el catálogo de artefactos: ${esc(err.message)}</div>`;
   }
 }
 
@@ -1168,203 +1293,388 @@ function getStatusBadgeGlyph(status) {
   return "?";
 }
 
+function getVisibleArtifacts() {
+  const data = state.artifactsData;
+  if (!data) return [];
+  const arts = toList(data.artifacts);
+  const q = state.artSearch.trim().toLowerCase();
+  const catFilter = state.artCatFilter;
+  const stFilter = state.artStatusFilter;
+  const scFilter = state.artScopeFilter;
+
+  const matching = [];
+  for (const a of arts) {
+    const sets = getVisibleSetsForArtifact(a, catFilter, stFilter, scFilter, q);
+    if (sets.length > 0) {
+      matching.push({ art: a, sets });
+    }
+  }
+  return matching;
+}
+
+function getVisibleSetsForArtifact(a, catFilter, stFilter, scFilter, q) {
+  const out = [];
+  const artMatchesQuery = q
+    ? `${a.name} ${a.className} ${a.specName}`.toLowerCase().includes(q)
+    : false;
+
+  for (const s of toList(a.sets)) {
+    if (catFilter !== "all" && s.category !== catFilter) continue;
+    if (scFilter === "account" && s.scope === "class") continue;
+    if (scFilter === "class" && s.scope === "account") continue;
+
+    const tints = toList(s.tints);
+    const anyUnlocked = tints.some((t) => t.status === "unlocked");
+    const allUnlocked = tints.length > 0 && tints.every((t) => t.status === "unlocked");
+    if (stFilter === "unlocked" && !anyUnlocked) continue;
+    if (stFilter === "pending" && allUnlocked) continue;
+
+    if (q && !artMatchesQuery) {
+      const setHay = `${s.name} ${s.categoryLabel} ${tints.map((t) => t.unlockText).join(" ")}`.toLowerCase();
+      if (!setHay.includes(q)) continue;
+    }
+    out.push(s);
+  }
+  return out;
+}
+
 function renderArtifactsSection() {
   const data = state.artifactsData;
   if (!data) return;
 
-  const arts = toList(data.artifacts);
   const userClasses = data.user_classes || {};
   const exact = Boolean(data.has_exact_transmog_scan);
 
-  // Header & Stats Pills
-  const subEl = $("artifactsSummaryText");
-  subEl.textContent = exact
-    ? `36 armas artefacto · 5 aspectos por arma (Torre de Magos omitida) · Escaneo de transfiguración en vivo activo (${data.unlocked_tints}/${data.total_tints} tintes)`
-    : "36 armas artefacto · 5 aspectos por arma (Torre de Magos omitida) · Mostrando progreso conocido por logros; entra 1 vez al juego con /wpt para verificar los 714 tintes exactos";
+  // Header Progress & Legend Pills
+  const globalBadge = $("artGlobalProgressBadge");
+  globalBadge.textContent = exact ? `${data.unlocked_tints}/${data.total_tints}` : "Parcial";
+  globalBadge.className = `tag ${exact ? "ok" : "warn"}`;
 
-  const statsEl = $("artifactsStatsPills");
-  const honorLbl = data.honor_level > 0 ? `Honor Nv. ${data.honor_level}` : "Honor: sin escanear";
-  statsEl.innerHTML = `
-    <span class="tag ${exact ? "ok" : "warn"}">${exact ? `${data.unlocked_tints}/${data.total_tints} Desbloqueados` : "Escaneo parcial (usa /wpt)"}</span>
-    <span class="tag ${data.bop_done ? "ok" : "warn"}">BoP Cuenta: ${data.bop_done ? "LISTO" : "Pendiente"}</span>
-    <span class="tag ${data.has_mplus ? "ok" : ""}">M+ Tinte: ${data.has_mplus ? "Logro listo" : "Pendiente"}</span>
+  $("artifactsSummaryText").textContent = exact
+    ? `Escaneo en vivo activo (${data.unlocked_tints}/${data.total_tints} tintes) · Torre de Magos omitida`
+    : "Progreso por logros de cuenta · Entra 1 vez con /wpt para verificar los 720 tintes exactos";
+
+  const honorLbl = data.honor_level > 0 ? `Honor Nv. ${data.honor_level}` : "Honor sin escanear";
+  $("artifactsStatsPills").innerHTML = `
+    <span class="tag ${data.bop_done ? "ok" : "warn"}">BoP: ${data.bop_done ? "LISTO" : "Pendiente"}</span>
+    <span class="tag ${data.has_mplus ? "ok" : ""}">M+: ${data.has_mplus ? "Logro listo" : "Pendiente"}</span>
     <span class="tag ${data.has_archeo ? "ok" : ""}">Arqueología: ${data.has_archeo ? "LISTO" : "Pendiente"}</span>
     <span class="tag ${data.honor_level >= 10 ? "ok" : ""}">${esc(honorLbl)}</span>
   `;
 
-  // Class Filter Pills
-  const seenClasses = [];
-  const seenSet = new Set();
-  for (const a of arts) {
-    if (!seenSet.has(a.classFile)) {
-      seenSet.add(a.classFile);
-      seenClasses.push({ file: a.classFile, name: a.className });
+  // Visible artifacts grouped neatly by Class
+  const visible = getVisibleArtifacts();
+  const sidebarEl = $("artSidebarList");
+
+  if (visible.length === 0) {
+    sidebarEl.innerHTML = `<div class="muted" style="padding:14px;">Sin coincidencias.</div>`;
+    $("artHeroTitle").textContent = "Sin resultados";
+    $("artHeroSub").textContent = "Prueba limpiando los filtros o el buscador";
+    $("artSetsStack").innerHTML = `
+      <div class="info-card">
+        <div class="muted mb-12">Ningún artefacto o aspecto coincide con ese filtro.</div>
+        <button class="btn btn-gold" id="btnResetArtFilters">Limpiar filtros</button>
+      </div>`;
+    const rst = $("btnResetArtFilters");
+    if (rst) {
+      rst.addEventListener("click", () => {
+        state.artSearch = "";
+        state.artCatFilter = "all";
+        state.artStatusFilter = "all";
+        state.artScopeFilter = "all";
+        $("artSearch").value = "";
+        $("artStatusFilter").value = "all";
+        $("artScopeFilter").value = "all";
+        document.querySelectorAll("#artCategoryFilter .seg").forEach((b) => b.classList.toggle("active", b.dataset.cat === "all"));
+        renderArtifactsSection();
+      });
     }
-  }
-
-  const classFiltersEl = $("artClassFilters");
-  let pillsHtml = `<button class="cls-pill ${state.artClassFilter === "ALL" ? "active" : ""}" data-cls="ALL">Todas las clases (36)</button>`;
-  for (const c of seenClasses) {
-    const color = CLASS_COLORS[c.file] || "#e6edf3";
-    const myChars = toList(userClasses[c.file]);
-    const myTip = myChars.length > 0 ? ` (${myChars.length})` : "";
-    pillsHtml += `
-      <button class="cls-pill ${state.artClassFilter === c.file ? "active" : ""}" data-cls="${esc(c.file)}" style="--cls-color:${color}">
-        ${esc(c.name)}${esc(myTip)}
-      </button>
-    `;
-  }
-  classFiltersEl.innerHTML = pillsHtml;
-  classFiltersEl.querySelectorAll(".cls-pill").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.artClassFilter = btn.dataset.cls;
-      renderArtifactsSection();
-    });
-  });
-
-  // Filter artifacts & sets
-  const q = state.artSearch.trim().toLowerCase();
-  const catFilter = state.artCatFilter;
-  const stFilter = state.artStatusFilter;
-
-  const cardsHtml = [];
-  for (const a of arts) {
-    if (state.artClassFilter !== "ALL" && a.classFile !== state.artClassFilter) continue;
-
-    const myChars = toList(userClasses[a.classFile]);
-    const clsColor = CLASS_COLORS[a.classFile] || "#58a6ff";
-
-    const matchingSets = [];
-    for (const s of toList(a.sets)) {
-      if (catFilter !== "all" && s.category !== catFilter) continue;
-
-      const tints = toList(s.tints);
-      const anyUnlocked = tints.some((t) => t.status === "unlocked");
-      const allUnlocked = tints.length > 0 && tints.every((t) => t.status === "unlocked");
-      if (stFilter === "unlocked" && !anyUnlocked) continue;
-      if (stFilter === "pending" && allUnlocked) continue;
-
-      if (q) {
-        const hay = `${a.name} ${a.className} ${a.specName} ${s.name} ${s.categoryLabel} ${tints.map((t) => t.unlockText).join(" ")}`.toLowerCase();
-        if (!hay.includes(q)) continue;
-      }
-      matchingSets.push(s);
-    }
-
-    if (matchingSets.length === 0) continue;
-
-    const ownerText =
-      myChars.length > 0
-        ? `Tu PJ: ${myChars.slice(0, 2).map((c) => `${c.name} (${c.level})`).join(", ")}`
-        : "Sin PJ de esta clase registrado";
-
-    const setsHtml = matchingSets
-      .map((s) => {
-        const tints = toList(s.tints);
-        const selKey = `${a.id}:${s.category}`;
-        const defaultIdx = Math.max(0, tints.findIndex((t) => t.status !== "unlocked"));
-        const selIdx = state.selectedTints[selKey] ?? defaultIdx;
-        const activeTint = tints[selIdx] || tints[0] || {};
-        const scopeCls = s.scope === "account" ? "scope-account" : s.scope === "class" ? "scope-class" : "scope-mixed";
-
-        const tintsHtml = tints
-          .map((t, idx) => {
-            const st = t.status || "unknown";
-            const imgSrc = t.imageFile ? `/api/artifact-img?file=${encodeURIComponent(t.imageFile)}` : "";
-            const isSel = idx === selIdx ? "selected" : "";
-            return `
-              <button class="art-tint-btn st-${st} ${isSel}" data-art="${a.id}" data-cat="${esc(s.category)}" data-idx="${idx}" title="${esc(t.statusLabel || "")} — Click para ampliar">
-                ${imgSrc ? `<img src="${esc(imgSrc)}" alt="${esc(s.name)}" />` : `<span class="muted">Sin img</span>`}
-                <span class="art-tint-badge">${getStatusBadgeGlyph(st)}</span>
-                <span class="art-tint-swatch" style="background:${esc(t.swatchColor || "#888")}"></span>
-              </button>
-            `;
-          })
-          .join("");
-
-        return `
-          <div class="art-set-row" data-setkey="${esc(selKey)}">
-            <div class="art-set-top">
-              <span class="art-set-name">${esc(s.categoryLabel)} · <span class="gold-text">${esc(s.name)}</span></span>
-              <span class="scope-chip ${scopeCls}">${esc(s.scopeLabel)}</span>
-            </div>
-            <div class="art-tints-strip">${tintsHtml}</div>
-            <div class="art-tint-unlock" id="unlock-${a.id}-${esc(s.category)}">
-              <strong>Tinte ${activeTint.tintIndex || 1} (${esc(activeTint.statusLabel || "")}):</strong>
-              ${esc(activeTint.unlockText || "Consulta la Sede de Clase.")}
-            </div>
-          </div>
-        `;
-      })
-      .join("");
-
-    cardsHtml.push(`
-      <article class="artifact-card" style="--cls-color:${clsColor}">
-        <div class="artifact-card-head">
-          <div>
-            <div class="artifact-card-title">${esc(a.name)}</div>
-            <div class="artifact-card-meta">${esc(a.className)} · ${esc(a.specName)}</div>
-          </div>
-          <span class="art-owner-pill">${esc(ownerText)}</span>
-        </div>
-        ${setsHtml}
-      </article>
-    `);
-  }
-
-  const gridEl = $("artifactsGrid");
-  if (cardsHtml.length === 0) {
-    gridEl.innerHTML = `<div class="muted" style="padding:18px;">No hay artefactos ni aspectos que coincidan con ese filtro.</div>`;
     return;
   }
 
-  gridEl.innerHTML = cardsHtml.join("");
+  // Keep active selection valid
+  let currentEntry = visible.find((x) => x.art.id === state.selectedArtifactId);
+  if (!currentEntry) {
+    currentEntry = visible[0];
+    state.selectedArtifactId = currentEntry.art.id;
+  }
 
-  // Bind hover preview + click zoom modal on each tint
-  gridEl.querySelectorAll(".art-tint-btn").forEach((btn) => {
-    const artId = Number(btn.dataset.art);
+  // Group sidebar by classFile in catalog order
+  const groups = [];
+  const gMap = new Map();
+  for (const item of visible) {
+    if (!gMap.has(item.art.classFile)) {
+      const grp = { classFile: item.art.classFile, className: item.art.className, items: [] };
+      gMap.set(item.art.classFile, grp);
+      groups.push(grp);
+    }
+    gMap.get(item.art.classFile).items.push(item);
+  }
+
+  sidebarEl.innerHTML = groups
+    .map((g) => {
+      const color = CLASS_COLORS[g.classFile] || "#e6edf3";
+      const myChars = toList(userClasses[g.classFile]);
+      const charTag = myChars.length > 0 ? `${myChars[0].name} (${myChars[0].level})` : "Sin PJ";
+      const rowsHtml = g.items
+        .map(({ art }) => {
+          const allSets = toList(art.sets);
+          let unlocked = 0;
+          let total = 0;
+          for (const s of allSets) {
+            for (const t of toList(s.tints)) {
+              if (!t.isExtraVariant && Number(t.tintIndex) <= 4) {
+                total += 1;
+                if (t.status === "unlocked") unlocked += 1;
+              }
+            }
+          }
+          const isActive = art.id === state.selectedArtifactId ? "active" : "";
+          return `
+            <button class="art-nav-item ${isActive}" data-artid="${art.id}" style="--cls-color:${color}">
+              <div class="art-nav-main">
+                <div class="art-nav-spec">${esc(art.specName)}</div>
+                <div class="art-nav-weapon">${esc(art.name)}</div>
+              </div>
+              <span class="tag ${unlocked > 0 ? "ok" : ""}">${unlocked}/${total}</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      return `
+        <div class="art-class-group" style="--cls-color:${color}">
+          <div class="art-class-header">
+            <span><span class="art-class-dot"></span>${esc(g.className)}</span>
+            <span class="muted" style="text-transform:none;font-weight:600;">${esc(charTag)}</span>
+          </div>
+          ${rowsHtml}
+        </div>
+      `;
+    })
+    .join("");
+
+  sidebarEl.querySelectorAll(".art-nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selectedArtifactId = Number(btn.dataset.artid);
+      renderArtifactsSection();
+      $("artShowcase").scrollTop = 0;
+    });
+  });
+
+  // Render Right Armory Showcase for the Selected Artifact
+  renderSelectedArtifactShowcase(currentEntry, visible, userClasses);
+}
+
+function renderSelectedArtifactShowcase(entry, visibleList, userClasses) {
+  const { art, sets } = entry;
+  const clsColor = CLASS_COLORS[art.classFile] || "#58a6ff";
+  const clsGlow = hexToRgba(clsColor, 0.24);
+  const banner = $("artShowcaseBanner");
+  banner.style.setProperty("--cls-color", clsColor);
+  banner.style.setProperty("--cls-glow", clsGlow);
+
+  $("artHeroTitle").textContent = art.name;
+  $("artHeroSub").textContent = `${art.className} · Especialización ${art.specName}`;
+
+  const myChars = toList(userClasses[art.classFile]);
+  $("artHeroOwner").textContent =
+    myChars.length > 0
+      ? `Tus PJs: ${myChars.slice(0, 3).map((c) => `${c.name} (${c.level})`).join(", ")}`
+      : "Sin PJ de esta clase registrado";
+
+  let unlockedCount = 0;
+  let totalCount = 0;
+  for (const s of toList(art.sets)) {
+    for (const t of toList(s.tints)) {
+      if (!t.isExtraVariant && Number(t.tintIndex) <= 4) {
+        totalCount += 1;
+        if (t.status === "unlocked") unlockedCount += 1;
+      }
+    }
+  }
+  const cntEl = $("artHeroCount");
+  cntEl.textContent = `${unlockedCount} / ${totalCount} aspectos`;
+  cntEl.className = `tag ${unlockedCount === totalCount ? "ok" : ""}`;
+
+  // Prev / Next Artifact Buttons
+  const idxCur = visibleList.findIndex((x) => x.art.id === art.id);
+  $("btnPrevArtifact").disabled = visibleList.length <= 1;
+  $("btnNextArtifact").disabled = visibleList.length <= 1;
+  $("btnPrevArtifact").onclick = () => {
+    const prevIdx = (idxCur - 1 + visibleList.length) % visibleList.length;
+    state.selectedArtifactId = visibleList[prevIdx].art.id;
+    renderArtifactsSection();
+    $("artShowcase").scrollTop = 0;
+  };
+  $("btnNextArtifact").onclick = () => {
+    const nextIdx = (idxCur + 1) % visibleList.length;
+    state.selectedArtifactId = visibleList[nextIdx].art.id;
+    renderArtifactsSection();
+    $("artShowcase").scrollTop = 0;
+  };
+
+  // Render the 5 clean set rows
+  const stackEl = $("artSetsStack");
+  stackEl.style.setProperty("--cls-color", clsColor);
+  stackEl.style.setProperty("--cls-glow", clsGlow);
+
+  stackEl.innerHTML = sets
+    .map((s) => {
+      const tints = toList(s.tints);
+      const selKey = `${art.id}:${s.category}`;
+      const defaultIdx = Math.max(0, tints.findIndex((t) => t.status !== "unlocked"));
+      const selIdx = Math.min(tints.length - 1, state.selectedTints[selKey] ?? defaultIdx);
+      const activeTint = tints[selIdx] || tints[0] || {};
+      const scopeCls = s.scope === "account" ? "scope-account" : s.scope === "class" ? "scope-class" : "scope-mixed";
+      const shortScope = SHORT_SCOPE_LABEL[s.scope] || s.scopeLabel;
+      const setUnlocked = tints.filter((t) => !t.isExtraVariant && t.status === "unlocked").length;
+      const setTotal = tints.filter((t) => !t.isExtraVariant).length;
+
+      const tintsHtml = tints
+        .map((t, idx) => {
+          const st = t.status || "unknown";
+          const imgSrc = t.imageFile ? `/api/artifact-img?file=${encodeURIComponent(t.imageFile)}` : "";
+          const isSel = idx === selIdx ? "selected" : "";
+          const footLbl = t.note ? t.note : `Tinte ${t.tintIndex}`;
+          return `
+            <button class="art-tint-btn st-${st} ${isSel}" data-art="${art.id}" data-cat="${esc(s.category)}" data-idx="${idx}" title="${esc(t.statusLabel || "")} — Click para seleccionar · Doble click o 🔍 para ampliar">
+              ${imgSrc ? `<img src="${esc(imgSrc)}" decoding="async" alt="${esc(s.name)}" />` : `<span class="muted">Sin img</span>`}
+              <span class="art-tint-badge">${getStatusBadgeGlyph(st)}</span>
+              <span class="art-tint-footer">
+                <span class="art-tint-swatch" style="background:${esc(t.swatchColor || "#888")}"></span>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(footLbl)}</span>
+              </span>
+            </button>
+          `;
+        })
+        .join("");
+
+      const activeLbl = activeTint.note ? `${activeTint.note} (Tinte 1)` : `Tinte ${activeTint.tintIndex || 1}`;
+      return `
+        <div class="art-set-row" data-setkey="${esc(selKey)}">
+          <div class="art-set-top">
+            <div class="art-set-title-group">
+              <span class="art-cat-pill">${esc(s.categoryLabel)}</span>
+              <span class="art-set-name">${esc(s.name)}</span>
+              <span class="scope-chip ${scopeCls}" title="${esc(s.scopeLabel)}">${esc(shortScope)}</span>
+            </div>
+            <span class="tag ${setUnlocked === setTotal ? "ok" : ""}">${setUnlocked} / ${setTotal}</span>
+          </div>
+          <div class="art-tints-strip">${tintsHtml}</div>
+          <div class="art-tint-unlock">
+            <div>
+              <strong>${esc(activeLbl)} (${esc(activeTint.statusLabel || "")}):</strong>
+              ${esc(activeTint.unlockText || "Consulta la Sede de Clase.")}
+            </div>
+            <button class="mini-btn btn-open-zoom" data-art="${art.id}" data-cat="${esc(s.category)}" data-idx="${selIdx}">🔍 Ampliar en HD</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  // Click card selects tint cleanly (and double click opens HD Lightbox)
+  stackEl.querySelectorAll(".art-tint-btn").forEach((btn) => {
     const cat = btn.dataset.cat;
     const idx = Number(btn.dataset.idx);
-    const art = arts.find((x) => x.id === artId);
-    const setObj = art?.sets?.find((s) => s.category === cat);
+    const setObj = sets.find((x) => x.category === cat);
     const tint = setObj?.tints?.[idx];
-    if (!art || !setObj || !tint) return;
+    if (!setObj || !tint) return;
 
-    const updateInlineHint = () => {
-      state.selectedTints[`${artId}:${cat}`] = idx;
+    btn.addEventListener("click", () => {
+      state.selectedTints[`${art.id}:${cat}`] = idx;
       const row = btn.closest(".art-set-row");
       if (row) {
         row.querySelectorAll(".art-tint-btn").forEach((b) => b.classList.toggle("selected", b === btn));
-        const hintEl = row.querySelector(".art-tint-unlock");
-        if (hintEl) {
-          hintEl.innerHTML = `<strong>Tinte ${tint.tintIndex || idx + 1} (${esc(tint.statusLabel || "")}):</strong> ${esc(tint.unlockText || "")}`;
+        const activeLbl = tint.note ? `${tint.note} (Tinte 1)` : `Tinte ${tint.tintIndex || idx + 1}`;
+        const unlockDiv = row.querySelector(".art-tint-unlock > div");
+        if (unlockDiv) {
+          unlockDiv.innerHTML = `<strong>${esc(activeLbl)} (${esc(tint.statusLabel || "")}):</strong> ${esc(tint.unlockText || "Consulta la Sede de Clase.")}`;
         }
+        const zoomBtn = row.querySelector(".btn-open-zoom");
+        if (zoomBtn) zoomBtn.dataset.idx = String(idx);
       }
-    };
+    });
 
-    btn.addEventListener("mouseenter", updateInlineHint);
-    btn.addEventListener("click", () => {
-      updateInlineHint();
-      openArtifactModal(art, setObj, tint);
+    btn.addEventListener("dblclick", () => {
+      openArtifactModal(art.id, cat, idx);
+    });
+  });
+
+  stackEl.querySelectorAll(".btn-open-zoom").forEach((zBtn) => {
+    zBtn.addEventListener("click", () => {
+      openArtifactModal(Number(zBtn.dataset.art), zBtn.dataset.cat, Number(zBtn.dataset.idx));
     });
   });
 }
 
-function openArtifactModal(art, setObj, tint) {
-  $("artModalTitle").textContent = `${art.name} · ${setObj.name} (Tinte ${tint.tintIndex})`;
-  $("artModalImg").src = tint.imageFile ? `/api/artifact-img?file=${encodeURIComponent(tint.imageFile)}` : "";
+function openArtifactModal(artId, cat, idx) {
+  const art = toList(state.artifactsData?.artifacts).find((a) => a.id === artId);
+  const setObj = toList(art?.sets).find((s) => s.category === cat);
+  const tints = toList(setObj?.tints);
+  if (!art || !setObj || tints.length === 0) return;
+
+  const safeIdx = Math.max(0, Math.min(tints.length - 1, idx));
+  const tint = tints[safeIdx];
+  state.modalCtx = { artId, cat, idx: safeIdx };
+  state.modalZoomed = false;
+
+  const clsColor = CLASS_COLORS[art.classFile] || "#58a6ff";
+  $("artModalStage").style.setProperty("--cls-glow", hexToRgba(clsColor, 0.28));
+
+  const titleSuffix = tint.note ? `${tint.note} (Tinte 1)` : `Tinte ${tint.tintIndex}`;
+  $("artModalTitle").textContent = `${art.name} · ${setObj.name}`;
+  $("artModalCounter").textContent = `${setObj.categoryLabel} · ${titleSuffix} (${safeIdx + 1} de ${tints.length})`;
+
+  const img = $("artModalImg");
+  img.classList.remove("zoomed");
+  img.src = tint.imageFile ? `/api/artifact-img?file=${encodeURIComponent(tint.imageFile)}` : "";
+  $("btnModalZoom").textContent = "🔍 Zoom 1.5×";
+
   const stCls = tint.status === "unlocked" ? "ok" : "warn";
   $("artModalBadges").innerHTML = `
-    <span class="pill" style="color:${CLASS_COLORS[art.classFile] || "#fff"}">${esc(art.className)} · ${esc(art.specName)}</span>
+    <span class="pill" style="color:${clsColor}">${esc(art.className)} · ${esc(art.specName)}</span>
     <span class="pill">${esc(setObj.categoryLabel)}</span>
     <span class="tag ${stCls}">${esc(tint.statusLabel || "")}</span>
   `;
+
+  $("artModalTints").innerHTML = tints
+    .map((t, i) => {
+      const mSrc = t.imageFile ? `/api/artifact-img?file=${encodeURIComponent(t.imageFile)}` : "";
+      return `
+        <button class="art-modal-tint-mini st-${t.status || "unknown"} ${i === safeIdx ? "active" : ""}" data-midx="${i}" title="${esc(t.note || `Tinte ${t.tintIndex}`)}">
+          ${mSrc ? `<img src="${esc(mSrc)}" alt="" />` : ""}
+        </button>
+      `;
+    })
+    .join("");
+
+  $("artModalTints").querySelectorAll(".art-modal-tint-mini").forEach((b) => {
+    b.addEventListener("click", () => {
+      openArtifactModal(artId, cat, Number(b.dataset.midx));
+    });
+  });
+
   $("artModalUnlock").textContent = tint.unlockText || "Consulta la Sede de Clase.";
   $("artModalScope").textContent = setObj.scopeLabel || "";
   $("artifactModal").classList.remove("hidden");
 }
 
+function stepModalTint(delta) {
+  if (!state.modalCtx) return;
+  const { artId, cat, idx } = state.modalCtx;
+  const art = toList(state.artifactsData?.artifacts).find((a) => a.id === artId);
+  const setObj = toList(art?.sets).find((s) => s.category === cat);
+  const tints = toList(setObj?.tints);
+  if (tints.length === 0) return;
+  const nextIdx = (idx + delta + tints.length) % tints.length;
+  openArtifactModal(artId, cat, nextIdx);
+}
+
 function closeArtifactModal() {
+  state.modalCtx = null;
+  state.modalZoomed = false;
   $("artifactModal").classList.add("hidden");
 }
 
@@ -1411,6 +1721,23 @@ function openSettingsModal() {
   $("cfgClientSecret").placeholder = state.config.has_secret
     ? "•••••••• (guardado — déjalo vacío para mantenerlo)"
     : "Tu Client Secret";
+  $("modalInlineStatus").classList.add("hidden");
+
+  const detEl = $("cfgDetectedList");
+  if (state.detectedFiles.length > 0) {
+    detEl.innerHTML = `<span class="muted" style="align-self:center;">Detectados:</span>` +
+      state.detectedFiles
+        .map((fp) => `<button type="button" class="mini-btn cfg-pick-lua" data-path="${esc(fp)}" title="${esc(fp)}">${esc(fp.split("\\").slice(-3, -2)[0] || fp)}</button>`)
+        .join("");
+    detEl.classList.remove("hidden");
+    detEl.querySelectorAll(".cfg-pick-lua").forEach((b) => {
+      b.addEventListener("click", () => {
+        $("cfgLuaPath").value = b.dataset.path;
+      });
+    });
+  } else {
+    detEl.classList.add("hidden");
+  }
   $("settingsModal").classList.remove("hidden");
 }
 
@@ -1423,13 +1750,7 @@ function closeSettingsModal() {
 function bindEvents() {
   // Main Navigation Tabs
   document.querySelectorAll(".nav-pill").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.tab;
-      document.querySelectorAll(".nav-pill").forEach((b) => b.classList.toggle("active", b === btn));
-      document.querySelectorAll(".main-content").forEach((panel) => {
-        panel.classList.toggle("active", panel.id === `tab-${target}`);
-      });
-    });
+    btn.addEventListener("click", () => switchMainTab(btn.dataset.tab));
   });
 
   // Character Subtabs
@@ -1473,6 +1794,11 @@ function bindEvents() {
     renderGlobalBank();
   });
 
+  $("globalBankOwner").addEventListener("change", (e) => {
+    state.globalBankOwner = e.target.value;
+    renderGlobalBank();
+  });
+
   // Stage Controls
   $("btnToggleView").addEventListener("click", () => {
     state.viewMode = state.viewMode === "render" ? "avatar" : "render";
@@ -1493,13 +1819,16 @@ function bindEvents() {
 
   // Header Actions
   $("btnReload").addEventListener("click", async () => {
+    $("btnReload").disabled = true;
     setStatus("Recargando archivo SavedVariables...");
     try {
       const data = await apiJson("/api/reload", { method: "POST" });
       applyServerPayload(data);
-      showToast("Datos recargados desde el juego.");
+      showToast("Datos recargados desde el juego.", 3000, "ok");
     } catch (err) {
-      showToast(`Error al recargar: ${err.message}`, 4500);
+      showToast(`Error al recargar: ${err.message}`, 4500, "err");
+    } finally {
+      $("btnReload").disabled = false;
     }
   });
 
@@ -1512,12 +1841,14 @@ function bindEvents() {
     });
   });
 
-  document.querySelectorAll("#artStatusFilter .seg").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.artStatusFilter = btn.dataset.st;
-      document.querySelectorAll("#artStatusFilter .seg").forEach((b) => b.classList.toggle("active", b === btn));
-      renderArtifactsSection();
-    });
+  $("artStatusFilter").addEventListener("change", (e) => {
+    state.artStatusFilter = e.target.value;
+    renderArtifactsSection();
+  });
+
+  $("artScopeFilter").addEventListener("change", (e) => {
+    state.artScopeFilter = e.target.value;
+    renderArtifactsSection();
   });
 
   $("artSearch").addEventListener("input", (e) => {
@@ -1528,6 +1859,41 @@ function bindEvents() {
   $("btnCloseArtModal").addEventListener("click", closeArtifactModal);
   $("artifactModal").addEventListener("click", (e) => {
     if (e.target.id === "artifactModal") closeArtifactModal();
+  });
+  $("btnModalPrevTint").addEventListener("click", () => stepModalTint(-1));
+  $("btnModalNextTint").addEventListener("click", () => stepModalTint(1));
+  const toggleZoom = () => {
+    state.modalZoomed = !state.modalZoomed;
+    $("artModalImg").classList.toggle("zoomed", state.modalZoomed);
+    $("btnModalZoom").textContent = state.modalZoomed ? "🔍 Ajustar 1×" : "🔍 Zoom 1.5×";
+  };
+  $("btnModalZoom").addEventListener("click", toggleZoom);
+  $("artModalImg").addEventListener("click", toggleZoom);
+
+  // Global keyboard shortcuts (Escape, Arrows, Space zoom)
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!$("artifactModal").classList.contains("hidden")) {
+        closeArtifactModal();
+        return;
+      }
+      if (!$("settingsModal").classList.contains("hidden")) {
+        closeSettingsModal();
+        return;
+      }
+    }
+    if (!$("artifactModal").classList.contains("hidden")) {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        stepModalTint(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        stepModalTint(1);
+      } else if (e.key === " ") {
+        e.preventDefault();
+        toggleZoom();
+      }
+    }
   });
 
   $("btnSyncAll").addEventListener("click", startFetchAllMedia);
@@ -1541,30 +1907,37 @@ function bindEvents() {
   });
 
   $("btnAutoDetect").addEventListener("click", async () => {
+    $("btnAutoDetect").disabled = true;
     try {
       const res = await apiJson("/api/autodetect", { method: "POST" });
       if (res.path) {
         $("cfgLuaPath").value = res.path;
-        showToast("Archivo SavedVariables detectado automáticamente.");
+        showModalAlert(`Detectado: ${res.path}`, true);
       } else {
-        showToast("No se detectó WoWProgressTracker.lua automáticamente.", 4000);
+        showModalAlert("No se detectó WoWProgressTracker.lua automáticamente.", false);
       }
     } catch (err) {
-      showToast(err.message, 4000);
+      showModalAlert(err.message, false);
+    } finally {
+      $("btnAutoDetect").disabled = false;
     }
   });
 
   $("btnBrowseLua").addEventListener("click", async () => {
+    $("btnBrowseLua").disabled = true;
     try {
       const res = await apiJson("/api/browse-lua", { method: "POST" });
       if (res.path) $("cfgLuaPath").value = res.path;
     } catch (err) {
-      showToast(`No se pudo abrir el selector: ${err.message}`, 4000);
+      showModalAlert(`No se pudo abrir el selector: ${err.message}`, false);
+    } finally {
+      $("btnBrowseLua").disabled = false;
     }
   });
 
   $("btnTestApi").addEventListener("click", async () => {
     $("btnTestApi").disabled = true;
+    $("btnTestApi").textContent = "Probando...";
     try {
       const res = await apiJson("/api/test-api", {
         method: "POST",
@@ -1574,16 +1947,19 @@ function bindEvents() {
           blizzard_client_secret: $("cfgClientSecret").value.trim(),
         }),
       });
-      showToast(res.message, res.ok ? 3500 : 5000);
+      showModalAlert(res.message, res.ok);
+      showToast(res.message, res.ok ? 3500 : 5000, res.ok ? "ok" : "err");
     } catch (err) {
-      showToast(`Error probando API: ${err.message}`, 5000);
+      showModalAlert(`Error probando API: ${err.message}`, false);
     } finally {
       $("btnTestApi").disabled = false;
+      $("btnTestApi").textContent = "Probar API Blizzard";
     }
   });
 
   $("btnSaveSettings").addEventListener("click", async () => {
     $("btnSaveSettings").disabled = true;
+    $("btnSaveSettings").textContent = "Guardando...";
     try {
       const data = await apiJson("/api/config", {
         method: "POST",
@@ -1596,11 +1972,12 @@ function bindEvents() {
       });
       closeSettingsModal();
       applyServerPayload(data);
-      showToast("Configuración guardada y datos recargados.");
+      showToast("Configuración guardada y datos recargados.", 3500, "ok");
     } catch (err) {
-      showToast(`Error guardando: ${err.message}`, 5000);
+      showModalAlert(`Error guardando: ${err.message}`, false);
     } finally {
       $("btnSaveSettings").disabled = false;
+      $("btnSaveSettings").textContent = "Guardar y recargar";
     }
   });
 }

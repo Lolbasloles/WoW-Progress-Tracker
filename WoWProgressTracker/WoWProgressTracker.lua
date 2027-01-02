@@ -201,10 +201,13 @@ local function ScanReputations()
     local seen = {}
 
     if C_Reputation and C_Reputation.GetNumFactions and C_Reputation.GetFactionDataByIndex then
-        local num = C_Reputation.GetNumFactions()
+        local getNum = C_Reputation.GetNumFactions
+        local getData = C_Reputation.GetFactionDataByIndex
+        local getMaj = C_MajorFactions and C_MajorFactions.GetMajorFactionData
+        local num = getNum()
         for i = 1, num do
-            local ok, data = SafeCall(C_Reputation.GetFactionDataByIndex, i)
-            if ok and type(data) == "table" and not data.isHeader and data.factionID and data.factionID > 0 then
+            local data = getData(i)
+            if type(data) == "table" and not data.isHeader and data.factionID and data.factionID > 0 then
                 seen[data.factionID] = true
                 local entry = {
                     factionID = data.factionID,
@@ -214,9 +217,9 @@ local function ScanReputations()
                     nextThreshold = data.nextReactionThreshold,
                     atBottom = data.currentReactionThreshold,
                 }
-                if C_MajorFactions and C_MajorFactions.GetMajorFactionData then
-                    local okMaj, maj = SafeCall(C_MajorFactions.GetMajorFactionData, data.factionID)
-                    if okMaj and type(maj) == "table" and maj.renownLevel then
+                if getMaj then
+                    local maj = getMaj(data.factionID)
+                    if type(maj) == "table" and maj.renownLevel then
                         entry.renownLevel = maj.renownLevel
                     end
                 end
@@ -255,36 +258,42 @@ local function ScanReputations()
     return reps
 end
 
-local function ScanQuests()
+local function ScanQuests(prevQuests, forceRebuild)
     local active = {}
-    local completedStr = ""
-    local completedCount = 0
+    local completedStr = prevQuests and prevQuests.completedIDs or ""
+    local completedCount = prevQuests and prevQuests.completedCount or 0
 
     if C_QuestLog then
         if C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
+            local getInfo = C_QuestLog.GetInfo
+            local isComp = C_QuestLog.IsComplete
             local numEntries = C_QuestLog.GetNumQuestLogEntries()
             for i = 1, numEntries do
-                local ok, info = SafeCall(C_QuestLog.GetInfo, i)
-                if ok and type(info) == "table" and not info.isHeader and info.questID and info.questID > 0 then
+                local info = getInfo(i)
+                if type(info) == "table" and not info.isHeader and info.questID and info.questID > 0 then
                     table.insert(active, {
                         questID = info.questID,
                         title = info.title,
                         level = info.level,
-                        isComplete = C_QuestLog.IsComplete and C_QuestLog.IsComplete(info.questID) or false,
+                        isComplete = isComp and isComp(info.questID) or false,
                     })
                 end
             end
         end
 
         if C_QuestLog.GetAllCompletedQuestIDs then
-            local ok, ids = SafeCall(C_QuestLog.GetAllCompletedQuestIDs)
-            if ok and type(ids) == "table" then
-                completedCount = #ids
-                local strIds = {}
-                for i, qid in ipairs(ids) do
-                    strIds[i] = tostring(qid)
+            local ids = C_QuestLog.GetAllCompletedQuestIDs()
+            if type(ids) == "table" then
+                local n = #ids
+                -- Evitar reconstruir ~20.000 strings si el total no cambio
+                if forceRebuild or n ~= completedCount or completedStr == "" then
+                    completedCount = n
+                    local strIds = {}
+                    for i = 1, n do
+                        strIds[i] = tostring(ids[i])
+                    end
+                    completedStr = table.concat(strIds, ",")
                 end
-                completedStr = table.concat(strIds, ",")
             end
         end
     end
@@ -335,14 +344,16 @@ end
 local function ScanCurrencies()
     local currencies = {}
     if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyListSize and C_CurrencyInfo.GetCurrencyListInfo then
+        local getInfo = C_CurrencyInfo.GetCurrencyListInfo
+        local getLink = C_CurrencyInfo.GetCurrencyListLink
         local size = C_CurrencyInfo.GetCurrencyListSize()
         for i = 1, size do
-            local ok, info = SafeCall(C_CurrencyInfo.GetCurrencyListInfo, i)
-            if ok and type(info) == "table" and not info.isHeader and info.name and (info.quantity or 0) > 0 then
+            local info = getInfo(i)
+            if type(info) == "table" and not info.isHeader and info.name and (info.quantity or 0) > 0 then
                 local curID = nil
-                if C_CurrencyInfo.GetCurrencyListLink then
-                    local okLink, link = SafeCall(C_CurrencyInfo.GetCurrencyListLink, i)
-                    if okLink and link then
+                if getLink then
+                    local link = getLink(i)
+                    if link then
                         curID = tonumber(link:match("currency:(%d+)"))
                     end
                 end
@@ -358,43 +369,73 @@ local function ScanCurrencies()
     return currencies
 end
 
-local function ScanAccountData()
-    local completedAch = {}
-    local achCount = 0
+local function ScanAccountData(prevAccount, forceAchievements, yieldFn)
+    prevAccount = prevAccount or {}
+    local curPoints = GetTotalAchievementPoints and (GetTotalAchievementPoints() or 0) or 0
+    local prevPoints = prevAccount.totalAchievementPoints or -1
+    local completedStr = prevAccount.completedAchievementsIDs or ""
+    local achCount = prevAccount.completedAchievementsCount or 0
 
-    if GetCategoryList and GetCategoryNumAchievements and GetAchievementInfo then
-        local categories = GetCategoryList()
-        local seenAch = {}
-        for _, catID in ipairs(categories) do
-            local num = GetCategoryNumAchievements(catID)
-            for i = 1, num do
-                local id, _, _, completed = GetAchievementInfo(catID, i)
-                if id and completed and not seenAch[id] then
-                    seenAch[id] = true
-                    achCount = achCount + 1
-                    table.insert(completedAch, tostring(id))
+    if curPoints == 0 and prevPoints > 0 then
+        curPoints = prevPoints
+    end
+
+    -- Solo recorrer ~4500 logros si cambiaron los puntos de logro o se fuerza
+    if forceAchievements or curPoints ~= prevPoints or completedStr == "" then
+        if GetCategoryList and GetCategoryNumAchievements and GetAchievementInfo then
+            local categories = GetCategoryList()
+            local completedAch = {}
+            local seenAch = {}
+            local newCount = 0
+            local ops = 0
+            for _, catID in ipairs(categories) do
+                local num = GetCategoryNumAchievements(catID)
+                for i = 1, num do
+                    local id, _, _, completed = GetAchievementInfo(catID, i)
+                    if id and completed and not seenAch[id] then
+                        seenAch[id] = true
+                        newCount = newCount + 1
+                        completedAch[newCount] = tostring(id)
+                    end
+                    ops = ops + 1
+                    if yieldFn and (ops % 250 == 0) then
+                        yieldFn()
+                    end
                 end
+            end
+            if newCount > 0 or achCount == 0 then
+                achCount = newCount
+                completedStr = table.concat(completedAch, ",")
             end
         end
     end
 
-    local improvingOnHistory = false
+    local improvingOnHistory = prevAccount.improvingOnHistory or false
     if GetAchievementInfo then
         local _, _, _, completed = GetAchievementInfo(10459)
-        improvingOnHistory = completed and true or false
+        if completed ~= nil then
+            improvingOnHistory = completed and true or false
+        end
     end
 
     local mountsCollected = 0
     if C_MountJournal and C_MountJournal.GetMountIDs and C_MountJournal.GetMountInfoByID then
+        local getMountInfo = C_MountJournal.GetMountInfoByID
         local ok, mountIDs = SafeCall(C_MountJournal.GetMountIDs)
         if ok and type(mountIDs) == "table" then
-            for _, mID in ipairs(mountIDs) do
-                local _, _, _, _, _, _, _, _, _, _, isCollected = C_MountJournal.GetMountInfoByID(mID)
+            for idx, mID in ipairs(mountIDs) do
+                local _, _, _, _, _, _, _, _, _, _, isCollected = getMountInfo(mID)
                 if isCollected then
                     mountsCollected = mountsCollected + 1
                 end
+                if yieldFn and (idx % 300 == 0) then
+                    yieldFn()
+                end
             end
         end
+    end
+    if mountsCollected == 0 and (prevAccount.mountsCollected or 0) > 0 then
+        mountsCollected = prevAccount.mountsCollected
     end
 
     local toysCollected = 0
@@ -419,23 +460,33 @@ local function ScanAccountData()
         local okH, hVal = SafeCall(UnitHonorLevel, "player")
         if okH and hVal then honorLevel = hVal end
     end
+    if honorLevel == 0 and (prevAccount.honorLevel or 0) > 0 then
+        honorLevel = prevAccount.honorLevel
+    end
 
     local collectedArt = {}
     if C_TransmogCollection then
-        for _, sid in ipairs(LEGION_ARTIFACT_SOURCE_IDS) do
+        local hasMod = C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance
+        local getSrc = C_TransmogCollection.GetAppearanceSourceInfo
+        for idx, sid in ipairs(LEGION_ARTIFACT_SOURCE_IDS) do
             local collected = false
-            if C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance then
-                local okC, resC = SafeCall(C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance, sid)
-                if okC and resC then collected = true end
-            end
-            if not collected and C_TransmogCollection.GetAppearanceSourceInfo then
-                local okI, _, _, _, _, isCol = SafeCall(C_TransmogCollection.GetAppearanceSourceInfo, sid)
-                if okI and isCol then collected = true end
+            if hasMod and hasMod(sid) then
+                collected = true
+            elseif getSrc then
+                local _, _, _, _, isCol = getSrc(sid)
+                if isCol then collected = true end
             end
             if collected then
                 table.insert(collectedArt, tostring(sid))
             end
+            if yieldFn and (idx % 250 == 0) then
+                yieldFn()
+            end
         end
+    end
+    local artStr = table.concat(collectedArt, ",")
+    if artStr == "" and prevAccount.legionArtifactSources and prevAccount.legionArtifactSources ~= "" then
+        artStr = prevAccount.legionArtifactSources
     end
 
     return {
@@ -448,9 +499,12 @@ local function ScanAccountData()
         toysCollected = toysCollected,
         honorLevel = honorLevel,
         improvingOnHistory = improvingOnHistory,
+        totalAchievementPoints = curPoints,
         completedAchievementsCount = achCount,
-        completedAchievementsIDs = table.concat(completedAch, ","),
-        legionArtifactSources = table.concat(collectedArt, ","),
+        completedAchievementsIDs = completedStr,
+        legionArtifactSources = artStr,
+        warbandBank = prevAccount.warbandBank,
+        warbandGold = prevAccount.warbandGold,
     }
 end
 
@@ -460,21 +514,21 @@ local function ScanContainerList(bagIDs)
         return {}
     end
 
+    local getNumSlots = C_Container.GetContainerNumSlots
+    local getItemInfo = C_Container.GetContainerItemInfo
+    local getItemName = C_Item and C_Item.GetItemNameByID
+
     for _, bagID in ipairs(bagIDs) do
         if bagID then
-            local okSlots, numSlots = SafeCall(C_Container.GetContainerNumSlots, bagID)
-            if okSlots and numSlots and numSlots > 0 then
+            local numSlots = getNumSlots(bagID)
+            if numSlots and numSlots > 0 then
                 for slot = 1, numSlots do
-                    local okInfo, info = SafeCall(C_Container.GetContainerItemInfo, bagID, slot)
-                    if okInfo and type(info) == "table" and info.itemID then
+                    local info = getItemInfo(bagID, slot)
+                    if type(info) == "table" and info.itemID then
                         local id = info.itemID
                         local count = info.stackCount or 1
                         if not itemsByID[id] then
-                            local itemName = nil
-                            if C_Item and C_Item.GetItemNameByID then
-                                local okName, n = SafeCall(C_Item.GetItemNameByID, id)
-                                if okName then itemName = n end
-                            end
+                            local itemName = getItemName and getItemName(id) or nil
                             if not itemName and info.hyperlink then
                                 itemName = info.hyperlink:match("%[(.-)%]")
                             end
@@ -553,7 +607,24 @@ local function ScanBankAndWarband()
     }
 end
 
-local function RunCharacterScan()
+local function UpdateGoldOnly()
+    local lvl = UnitLevel("player") or 0
+    if lvl <= 0 then return end
+    WoWProgressTrackerDB = WoWProgressTrackerDB or {}
+    WoWProgressTrackerDB.characters = WoWProgressTrackerDB.characters or {}
+    local charKey = GetCharKey()
+    local entry = WoWProgressTrackerDB.characters[charKey]
+    if not entry or not entry.basic then
+        return
+    end
+    local moneyCopper = GetMoney() or 0
+    entry.basic.gold = math.floor(moneyCopper / 10000)
+    entry.basic.copper = moneyCopper
+    entry.basic.lastUpdated = date("%Y-%m-%d %H:%M:%S")
+    entry.basic.timestamp = time()
+end
+
+local function RunCharacterScan(forceQuestRebuild)
     -- Durante logout/cierre WoW devuelve 0/vacio en varias APIs; no sobrescribir datos validos
     local lvl = UnitLevel("player") or 0
     if lvl <= 0 then
@@ -566,7 +637,7 @@ local function RunCharacterScan()
     local charKey = GetCharKey()
     local prev = WoWProgressTrackerDB.characters[charKey] or {}
     local existingBank = prev.bank
-    local quests = ScanQuests()
+    local quests = ScanQuests(prev.quests, forceQuestRebuild)
     if (quests.completedCount or 0) == 0 and prev.quests and (prev.quests.completedCount or 0) > 0 then
         quests.completedCount = prev.quests.completedCount
         quests.completedIDs = prev.quests.completedIDs
@@ -589,9 +660,9 @@ local function RunCharacterScan()
     }
 end
 
-local function RunFullScan(verbose, skipReloadHint)
-    RunCharacterScan()
-    WoWProgressTrackerDB.account = ScanAccountData()
+local function RunFullScan(verbose, skipReloadHint, forceAll)
+    RunCharacterScan(forceAll)
+    WoWProgressTrackerDB.account = ScanAccountData(WoWProgressTrackerDB.account, forceAll, nil)
 
     if verbose then
         local charKey = GetCharKey()
@@ -614,13 +685,64 @@ local hasScannedThisSession = false
 local isBankOpen = false
 local bankScanPending = false
 local charScanPending = false
+local deferredAfterCombat = false
+local accountCoroutineActive = false
+
+local function RunStaggeredLoginScan()
+    if accountCoroutineActive then return end
+    accountCoroutineActive = true
+
+    local co = coroutine.create(function()
+        -- Pausa si el jugador entro directo en combate
+        if not (InCombatLockdown and InCombatLockdown()) then
+            RunCharacterScan(false)
+        else
+            deferredAfterCombat = true
+        end
+        coroutine.yield()
+
+        local frameStart = debugprofilestop and debugprofilestop() or 0
+        local function maybeYield()
+            if InCombatLockdown and InCombatLockdown() then
+                deferredAfterCombat = true
+                coroutine.yield()
+                frameStart = debugprofilestop and debugprofilestop() or 0
+                return
+            end
+            if debugprofilestop and (debugprofilestop() - frameStart) >= 2.0 then
+                coroutine.yield()
+                frameStart = debugprofilestop()
+            end
+        end
+
+        WoWProgressTrackerDB = WoWProgressTrackerDB or {}
+        WoWProgressTrackerDB.account = ScanAccountData(WoWProgressTrackerDB.account, false, maybeYield)
+    end)
+
+    local function step()
+        if InCombatLockdown and InCombatLockdown() then
+            C_Timer.After(2, step)
+            return
+        end
+        if coroutine.status(co) ~= "dead" then
+            local ok = coroutine.resume(co)
+            if ok and coroutine.status(co) ~= "dead" then
+                C_Timer.After(0.05, step)
+                return
+            end
+        end
+        accountCoroutineActive = false
+    end
+
+    C_Timer.After(6, step)
+end
 
 local function ScheduleBankScan()
     if bankScanPending then return end
     bankScanPending = true
     C_Timer.After(0.5, function()
         bankScanPending = false
-        if isBankOpen then
+        if isBankOpen and not (InCombatLockdown and InCombatLockdown()) then
             ScanBankAndWarband()
         end
     end)
@@ -629,14 +751,19 @@ end
 local function ScheduleCharScan(delay)
     if charScanPending then return end
     charScanPending = true
-    C_Timer.After(delay or 5, function()
+    C_Timer.After(delay or 4, function()
         charScanPending = false
-        RunCharacterScan()
+        if InCombatLockdown and InCombatLockdown() then
+            deferredAfterCombat = true
+            return
+        end
+        RunCharacterScan(true)
     end)
 end
 
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_LOGOUT")
+frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:RegisterEvent("BANKFRAME_OPENED")
 frame:RegisterEvent("BANKFRAME_CLOSED")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
@@ -648,26 +775,21 @@ frame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" then
         if not hasScannedThisSession then
             hasScannedThisSession = true
-            C_Timer.After(4, function()
-                RunCharacterScan()
-                WoWProgressTrackerDB = WoWProgressTrackerDB or {}
-                local prevAccount = WoWProgressTrackerDB.account or {}
-                local prevBank = prevAccount.warbandBank
-                local prevWarbandGold = prevAccount.warbandGold
-                local nextAccount = ScanAccountData()
-                if (nextAccount.legionArtifactSources == "" or nextAccount.legionArtifactSources == nil) and prevAccount.legionArtifactSources and prevAccount.legionArtifactSources ~= "" then
-                    nextAccount.legionArtifactSources = prevAccount.legionArtifactSources
+            RunStaggeredLoginScan()
+        end
+    elseif event == "PLAYER_MONEY" then
+        UpdateGoldOnly()
+    elseif event == "QUEST_TURNED_IN" or event == "PLAYER_LEVEL_UP" then
+        ScheduleCharScan(4)
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if deferredAfterCombat then
+            deferredAfterCombat = false
+            C_Timer.After(1, function()
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    RunCharacterScan(false)
                 end
-                if (nextAccount.honorLevel or 0) == 0 and (prevAccount.honorLevel or 0) > 0 then
-                    nextAccount.honorLevel = prevAccount.honorLevel
-                end
-                WoWProgressTrackerDB.account = nextAccount
-                WoWProgressTrackerDB.account.warbandBank = prevBank
-                WoWProgressTrackerDB.account.warbandGold = prevWarbandGold
             end)
         end
-    elseif event == "QUEST_TURNED_IN" or event == "PLAYER_LEVEL_UP" or event == "PLAYER_MONEY" then
-        ScheduleCharScan(3)
     elseif event == "BANKFRAME_OPENED" then
         isBankOpen = true
         ScheduleBankScan()
@@ -679,27 +801,7 @@ frame:SetScript("OnEvent", function(_, event)
         end
     elseif event == "PLAYER_LOGOUT" then
         WoWProgressTrackerDB = WoWProgressTrackerDB or {}
-        local prevAccount = WoWProgressTrackerDB.account or {}
-        local prevBank = prevAccount.warbandBank
-        local prevWarbandGold = prevAccount.warbandGold
-        local nextAccount = ScanAccountData()
-        if (nextAccount.completedAchievementsCount or 0) == 0 and (prevAccount.completedAchievementsCount or 0) > 0 then
-            nextAccount.completedAchievementsCount = prevAccount.completedAchievementsCount
-            nextAccount.completedAchievementsIDs = prevAccount.completedAchievementsIDs
-            nextAccount.improvingOnHistory = prevAccount.improvingOnHistory
-        end
-        if (nextAccount.mountsCollected or 0) == 0 and (prevAccount.mountsCollected or 0) > 0 then
-            nextAccount.mountsCollected = prevAccount.mountsCollected
-        end
-        if (nextAccount.legionArtifactSources == "" or nextAccount.legionArtifactSources == nil) and prevAccount.legionArtifactSources and prevAccount.legionArtifactSources ~= "" then
-            nextAccount.legionArtifactSources = prevAccount.legionArtifactSources
-        end
-        if (nextAccount.honorLevel or 0) == 0 and (prevAccount.honorLevel or 0) > 0 then
-            nextAccount.honorLevel = prevAccount.honorLevel
-        end
-        WoWProgressTrackerDB.account = nextAccount
-        WoWProgressTrackerDB.account.warbandBank = prevBank
-        WoWProgressTrackerDB.account.warbandGold = prevWarbandGold
+        WoWProgressTrackerDB.account = ScanAccountData(WoWProgressTrackerDB.account, false, nil)
     end
 end)
 
@@ -709,11 +811,11 @@ SLASH_WOWPROGRESSTRACKER3 = "/export"
 SlashCmdList["WOWPROGRESSTRACKER"] = function(msg)
     local arg = type(msg) == "string" and msg:match("^%s*(.-)%s*$"):lower() or ""
     if arg == "noreload" then
-        RunFullScan(true, false)
+        RunFullScan(true, false, true)
         return
     end
 
-    RunFullScan(true, true)
+    RunFullScan(true, true, true)
     if InCombatLockdown and InCombatLockdown() then
         print(L.COMBAT_BLOCK)
         return

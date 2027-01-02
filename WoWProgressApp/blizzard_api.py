@@ -1,8 +1,9 @@
-"""Blizzard Battle.net Character Media API client with Raider.IO fallback and local disk cache."""
+"""Blizzard Battle.net Character Media API client with auto-cropping, Raider.IO fallback, and disk cache."""
 
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import re
@@ -13,6 +14,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 import requests
+from PIL import Image
 
 APP_DATA_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "WoWProgressApp")
 CONFIG_PATH = os.path.join(APP_DATA_DIR, "config.json")
@@ -66,6 +68,53 @@ def normalize_char_name(name: str) -> str:
     return name.strip().lower()
 
 
+def _crop_transparent_render(raw_bytes: bytes, dest_path: str, padding: int = 16) -> bool:
+    """Crop empty transparent border from Blizzard main-raw PNGs so the character fills the frame."""
+    try:
+        img = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
+        # Threshold alpha slightly so faint shadow specks at edges do not inflate bbox
+        alpha = img.getchannel("A")
+        mask = alpha.point(lambda a: 255 if a > 12 else 0)
+        bbox = mask.getbbox()
+        if bbox:
+            left, top, right, bottom = bbox
+            left = max(0, left - padding)
+            top = max(0, top - padding)
+            right = min(img.width, right + padding)
+            bottom = min(img.height, bottom + padding)
+            img = img.crop((left, top, right, bottom))
+        img.save(dest_path, format="PNG", optimize=True)
+        return True
+    except Exception:
+        return False
+
+
+def ensure_render_cropped(file_path: str) -> None:
+    """Ensure previously cached uncropped render files are cropped in-place once."""
+    if not os.path.exists(file_path):
+        return
+    try:
+        with Image.open(file_path) as img:
+            # Uncropped Blizzard main-raw renders are huge (e.g. 1600x1200) with sparse alpha
+            if img.width >= 1200 and img.height >= 900 and img.mode in ("RGBA", "LA", "P"):
+                rgba = img.convert("RGBA")
+                alpha = rgba.getchannel("A")
+                mask = alpha.point(lambda a: 255 if a > 12 else 0)
+                bbox = mask.getbbox()
+                if bbox:
+                    bw = bbox[2] - bbox[0]
+                    bh = bbox[3] - bbox[1]
+                    if bw < img.width * 0.75 or bh < img.height * 0.8:
+                        left = max(0, bbox[0] - 16)
+                        top = max(0, bbox[1] - 16)
+                        right = min(img.width, bbox[2] + 16)
+                        bottom = min(img.height, bbox[3] + 16)
+                        cropped = rgba.crop((left, top, right, bottom))
+                        cropped.save(file_path, format="PNG", optimize=True)
+    except Exception:
+        pass
+
+
 @dataclass
 class MediaResult:
     avatar_path: Optional[str] = None
@@ -75,7 +124,7 @@ class MediaResult:
 
 
 class CharacterMediaClient:
-    """Fetches and caches WoW character portraits and full-body renders."""
+    """Fetches and caches WoW character portraits and auto-cropped full-body renders."""
 
     def __init__(self, config: Optional[dict[str, str]] = None) -> None:
         self.config = config or load_config()
@@ -106,6 +155,7 @@ class CharacterMediaClient:
             res.avatar_path = avatar_path
             res.source = "Caché local"
         if os.path.exists(render_path):
+            ensure_render_cropped(render_path)
             res.render_path = render_path
             res.source = "Caché local"
         return res
@@ -143,10 +193,23 @@ class CharacterMediaClient:
         except Exception as exc:
             return False, f"Error de autenticación Battle.net: {exc}"
 
-    def _download_file(self, url: str, dest_path: str) -> bool:
+    def _download_avatar(self, url: str, dest_path: str) -> bool:
         try:
             resp = requests.get(url, timeout=15)
             if resp.status_code == 200 and resp.content:
+                with open(dest_path, "wb") as fh:
+                    fh.write(resp.content)
+                return True
+        except Exception:
+            pass
+        return False
+
+    def _download_render(self, url: str, dest_path: str) -> bool:
+        try:
+            resp = requests.get(url, timeout=18)
+            if resp.status_code == 200 and resp.content:
+                if _crop_transparent_render(resp.content, dest_path):
+                    return True
                 with open(dest_path, "wb") as fh:
                     fh.write(resp.content)
                 return True
@@ -192,15 +255,15 @@ class CharacterMediaClient:
                     render_url = assets.get("main-raw") or assets.get("main") or assets.get("inset")
                     avatar_url = assets.get("avatar") or assets.get("inset")
 
-                    if avatar_url and self._download_file(avatar_url, avatar_cache):
+                    if avatar_url and self._download_avatar(avatar_url, avatar_cache):
                         result.avatar_path = avatar_cache
-                    if render_url and self._download_file(render_url, render_cache):
+                    if render_url and self._download_render(render_url, render_cache):
                         result.render_path = render_cache
                     if result.avatar_path or result.render_path:
                         result.source = "Blizzard API"
                         return result
                 elif resp.status_code == 404:
-                    result.error = "Personaje no encontrado en API Blizzard (perfil privado o nivel <10)."
+                    result.error = "Personaje no encontrado en API Blizzard (perfil privado o Nv <10)."
                 else:
                     result.error = f"API Blizzard HTTP {resp.status_code}"
             except Exception as exc:
@@ -216,14 +279,13 @@ class CharacterMediaClient:
             if rio_resp.status_code == 200:
                 thumb = rio_resp.json().get("thumbnail_url")
                 if thumb:
-                    if self._download_file(thumb, avatar_cache):
+                    if self._download_avatar(thumb, avatar_cache):
                         result.avatar_path = avatar_cache
-                    # Derive full-body render URL on Blizzard CDN if available
                     if "-avatar.jpg" in thumb:
                         raw_url = thumb.replace("-avatar.jpg", "-main-raw.png")
-                        if not self._download_file(raw_url, render_cache):
+                        if not self._download_render(raw_url, render_cache):
                             inset_url = thumb.replace("-avatar.jpg", "-inset.jpg")
-                            if self._download_file(inset_url, render_cache):
+                            if self._download_render(inset_url, render_cache):
                                 result.render_path = render_cache
                         else:
                             result.render_path = render_cache
@@ -236,5 +298,5 @@ class CharacterMediaClient:
                 result.error = f"Error Raider.IO: {exc}"
 
         if not result.error:
-            result.error = "Sin imagen (configura API Blizzard o desconecta el personaje tras nivel 10)."
+            result.error = "Sin imagen (configura API Blizzard para alters)."
         return result

@@ -1,0 +1,1357 @@
+/* WoW Progress Tracker - Armory Desktop UI */
+
+const CLASS_COLORS = {
+  DEATHKNIGHT: "#C41E3A",
+  DEMONHUNTER: "#A330C9",
+  DRUID: "#FF7C0A",
+  EVOKER: "#33937F",
+  HUNTER: "#AAD372",
+  MAGE: "#3FC7EB",
+  MONK: "#00FF98",
+  PALADIN: "#F48CBA",
+  PRIEST: "#FFFFFF",
+  ROGUE: "#FFF468",
+  SHAMAN: "#0070DD",
+  WARLOCK: "#8788EE",
+  WARRIOR: "#C69B6D",
+};
+
+const QUALITY_NAMES = {
+  0: "Pobre",
+  1: "Común",
+  2: "Poco común",
+  3: "Raro",
+  4: "Épico",
+  5: "Legendario",
+  6: "Artefacto",
+  7: "Reliquia",
+};
+
+const QUALITY_COLORS = {
+  0: "#9d9d9d",
+  1: "#ffffff",
+  2: "#1eff00",
+  3: "#4ea3ff",
+  4: "#c678ff",
+  5: "#ff8000",
+  6: "#e6cc80",
+  7: "#00ccff",
+};
+
+const REACTION_NAMES = {
+  1: "Odiado",
+  2: "Hostil",
+  3: "Adverso",
+  4: "Neutral",
+  5: "Amistoso",
+  6: "Honorable",
+  7: "Venerado",
+  8: "Exaltado",
+};
+
+const REACTION_COLORS = {
+  1: "#cc2222",
+  2: "#e04040",
+  3: "#e07030",
+  4: "#d29922",
+  5: "#4caf50",
+  6: "#3fb950",
+  7: "#2ea043",
+  8: "#00d4aa",
+};
+
+const state = {
+  db: { account: {}, characters: {} },
+  config: {},
+  mediaSummary: {},
+  mediaCache: {},
+  selectedKey: null,
+  factionFilter: "all",
+  searchQuery: "",
+  sortBy: "level",
+  repQuery: "",
+  globalBankQuery: "",
+  viewMode: "render", // "render" | "avatar"
+  syncPollTimer: null,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function esc(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function fmtGold(amount) {
+  const num = Number(amount) || 0;
+  return `${Math.round(num).toLocaleString("es-ES")} g`;
+}
+
+function fmtInt(amount) {
+  const num = Number(amount) || 0;
+  return Math.round(num).toLocaleString("es-ES");
+}
+
+function parseCsvSet(raw) {
+  const out = new Set();
+  if (typeof raw !== "string" || !raw) return out;
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim();
+    if (trimmed) out.add(trimmed);
+  }
+  return out;
+}
+
+function toList(val) {
+  if (Array.isArray(val)) return val;
+  if (val && typeof val === "object") {
+    const keys = Object.keys(val);
+    if (keys.length === 0) return [];
+  }
+  return [];
+}
+
+function hexToRgba(hex, alpha) {
+  const clean = (hex || "#58a6ff").replace("#", "");
+  if (clean.length !== 6) return `rgba(88, 166, 255, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function getInitials(name) {
+  const clean = String(name || "?").trim();
+  return clean ? clean.slice(0, 2).toUpperCase() : "?";
+}
+
+function getFactionLabel(faction) {
+  return faction === "Alliance" ? "Alianza" : faction === "Horde" ? "Horda" : faction || "—";
+}
+
+function setStatus(text) {
+  $("statusText").textContent = text;
+}
+
+let toastTimer = null;
+function showToast(text, durationMs = 3400) {
+  const el = $("toast");
+  el.textContent = text;
+  el.classList.remove("hidden");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.add("hidden");
+  }, durationMs);
+}
+
+async function apiJson(url, options = {}) {
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    ...options,
+  });
+  let payload = {};
+  try {
+    payload = await res.json();
+  } catch (_) {
+    payload = {};
+  }
+  if (!res.ok) {
+    throw new Error(payload.error || `Error HTTP ${res.status}`);
+  }
+  return payload;
+}
+
+/* ---------------- Data Loading & Rendering ---------------- */
+
+async function loadInitialData() {
+  setStatus("Cargando datos de WoWProgressTracker...");
+  try {
+    const data = await apiJson("/api/data");
+    applyServerPayload(data);
+  } catch (err) {
+    setStatus(`Error cargando datos: ${err.message}`);
+    showToast(`No se pudo cargar SavedVariables: ${err.message}`, 5000);
+  }
+}
+
+function applyServerPayload(data) {
+  state.db = data.db || { account: {}, characters: {} };
+  state.config = data.config || {};
+  state.mediaSummary = data.media_summary || {};
+  for (const [k, info] of Object.entries(state.mediaSummary)) {
+    state.mediaCache[k] = info;
+  }
+
+  $("filePathText").textContent = data.lua_path || "Sin archivo SavedVariables";
+  if (data.error) {
+    setStatus(data.error);
+    showToast(data.error, 4500);
+  } else {
+    const count = Object.keys(state.db.characters || {}).length;
+    setStatus(`${count} personajes cargados · Último guardado: ${state.db.account?.lastUpdated || "—"}`);
+  }
+
+  renderKpis();
+  renderCharList();
+  renderBanksTab();
+  renderGoalsTab();
+
+  const chars = state.db.characters || {};
+  const keys = Object.keys(chars);
+  if (keys.length === 0) {
+    state.selectedKey = null;
+    clearHeroPanel();
+    return;
+  }
+
+  if (state.selectedKey && chars[state.selectedKey]) {
+    selectCharacter(state.selectedKey);
+    return;
+  }
+
+  const lastChar = state.db.account?.lastCharacter;
+  if (lastChar && chars[lastChar]) {
+    selectCharacter(lastChar);
+    return;
+  }
+
+  const sorted = getFilteredSortedChars();
+  if (sorted.length > 0) {
+    selectCharacter(sorted[0][0]);
+  } else {
+    selectCharacter(keys[0]);
+  }
+}
+
+function renderKpis() {
+  const acc = state.db.account || {};
+  const chars = state.db.characters || {};
+
+  const gv = acc.gameVersion || "";
+  const gb = acc.gameBuild || "";
+  $("versionBadge").textContent = gv ? `WoW ${gv} (${gb})` : "WoW Retail";
+
+  const wbGold = Number(acc.warbandGold || 0);
+  let charsGold = 0;
+  let lv80Count = 0;
+  let totalBadges = 0;
+
+  for (const v of Object.values(chars)) {
+    const b = v.basic || {};
+    charsGold += Number(b.gold || 0);
+    if (Number(b.level || 0) >= 80) lv80Count += 1;
+    for (const c of toList(v.currencies)) {
+      if (c && Number(c.currencyID) === 1166) {
+        totalBadges += Number(c.quantity || 0);
+      }
+    }
+  }
+
+  const totalGold = wbGold + charsGold;
+  $("kpiTotalGold").textContent = fmtGold(totalGold);
+  $("kpiWbGold").textContent = fmtGold(wbGold);
+  $("kpiCharsGold").textContent = fmtGold(charsGold);
+  $("kpiMounts").textContent = fmtInt(acc.mountsCollected || 0);
+  $("kpiAch").textContent = fmtInt(acc.completedAchievementsCount || 0);
+  $("kpiMentors").textContent = `${Math.min(lv80Count, 5)} / 5`;
+  $("kpiBadges").textContent = fmtInt(totalBadges);
+}
+
+function getFilteredSortedChars() {
+  const chars = state.db.characters || {};
+  const q = state.searchQuery.trim().toLowerCase();
+  const entries = [];
+
+  for (const [k, v] of Object.entries(chars)) {
+    const b = v.basic || {};
+    if (state.factionFilter !== "all" && b.faction !== state.factionFilter) continue;
+    const hay = `${k} ${b.name || ""} ${b.realm || ""} ${b.class || ""} ${b.race || ""} ${b.zone || ""}`.toLowerCase();
+    if (q && !hay.includes(q)) continue;
+    entries.push([k, v]);
+  }
+
+  entries.sort(([kA, a], [kB, b]) => {
+    const ba = a.basic || {};
+    const bb = b.basic || {};
+    if (state.sortBy === "gold") {
+      return (Number(bb.gold || 0) - Number(ba.gold || 0)) || (Number(bb.level || 0) - Number(ba.level || 0));
+    }
+    if (state.sortBy === "ilvl") {
+      return (Number(bb.ilvlAvg || 0) - Number(ba.ilvlAvg || 0)) || (Number(bb.level || 0) - Number(ba.level || 0));
+    }
+    if (state.sortBy === "name") {
+      return kA.localeCompare(kB, "es");
+    }
+    // default: level desc, ilvl desc, gold desc
+    return (
+      (Number(bb.level || 0) - Number(ba.level || 0)) ||
+      (Number(bb.ilvlAvg || 0) - Number(ba.ilvlAvg || 0)) ||
+      (Number(bb.gold || 0) - Number(ba.gold || 0)) ||
+      kA.localeCompare(kB, "es")
+    );
+  });
+
+  return entries;
+}
+
+function renderCharList() {
+  const listEl = $("charList");
+  const entries = getFilteredSortedChars();
+
+  if (entries.length === 0) {
+    listEl.innerHTML = `<div class="muted" style="padding:18px;text-align:center;">No hay personajes que coincidan con el filtro.</div>`;
+    return;
+  }
+
+  const html = entries
+    .map(([key, cdata]) => {
+      const b = cdata.basic || {};
+      const clsColor = CLASS_COLORS[b.classFile] || "#8b95a5";
+      const isActive = key === state.selectedKey ? "active" : "";
+      const ilvl = Number(b.ilvlAvg || 0);
+      const lvl = Number(b.level || 0);
+      const media = state.mediaCache[key];
+      const thumbSrc = media?.has_avatar
+        ? media.avatar_url
+        : media?.has_render
+          ? media.render_url
+          : "";
+
+      const thumbHtml = thumbSrc
+        ? `<img class="char-thumb" src="${esc(thumbSrc)}" alt="${esc(b.name || key)}" style="--cls-color:${clsColor}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+           <div class="char-thumb-fallback" style="display:none;--cls-color:${clsColor}">${esc(getInitials(b.name || key))}</div>`
+        : `<div class="char-thumb-fallback" style="--cls-color:${clsColor}">${esc(getInitials(b.name || key))}</div>`;
+
+      return `
+        <div class="char-item ${isActive}" data-key="${esc(key)}">
+          <div class="char-thumb-wrap">
+            ${thumbHtml}
+            <span class="char-lvl-badge">${lvl}</span>
+          </div>
+          <div class="char-item-main">
+            <div class="char-item-top">
+              <span class="char-item-name" style="color:${clsColor}">${esc(b.name || key)}</span>
+              <span class="char-item-ilvl">${ilvl > 0 ? `${ilvl} ilvl` : "—"}</span>
+            </div>
+            <div class="char-item-bot">
+              <span>${esc(b.realm || "")} · ${esc(b.class || "")}</span>
+              <span class="gold-text">${fmtGold(b.gold || 0)}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  listEl.innerHTML = html;
+  listEl.querySelectorAll(".char-item").forEach((el) => {
+    el.addEventListener("click", () => selectCharacter(el.dataset.key));
+  });
+}
+
+function clearHeroPanel() {
+  $("heroName").textContent = "Sin personaje";
+  $("heroSub").textContent = "Carga un archivo WoWProgressTracker.lua en Configuración";
+  $("statIlvl").textContent = "—";
+  $("statGold").textContent = "—";
+  $("statZone").textContent = "—";
+  $("statQuests").textContent = "—";
+  $("xpText").textContent = "—";
+  $("xpBar").style.width = "0%";
+  $("statUpdated").textContent = "Último escaneo: —";
+  $("heroRenderImg").classList.add("hidden");
+  $("heroPlaceholder").classList.remove("hidden");
+}
+
+function selectCharacter(charKey) {
+  state.selectedKey = charKey;
+  document.querySelectorAll(".char-item").forEach((el) => {
+    el.classList.toggle("active", el.dataset.key === charKey);
+  });
+
+  const cdata = (state.db.characters || {})[charKey];
+  if (!cdata) return;
+
+  const b = cdata.basic || {};
+  const clsColor = CLASS_COLORS[b.classFile] || "#58a6ff";
+  const clsGlow = hexToRgba(clsColor, 0.28);
+
+  const stageEl = $("heroStage");
+  stageEl.style.setProperty("--cls-color", clsColor);
+  stageEl.style.setProperty("--cls-glow", clsGlow);
+
+  const avatarWrap = $("heroAvatarWrap");
+  avatarWrap.style.setProperty("--cls-color", clsColor);
+
+  $("heroName").textContent = charKey;
+  $("heroName").style.color = clsColor;
+
+  const factionLbl = getFactionLabel(b.faction);
+  $("heroSub").textContent = `Nivel ${b.level || 0} · ${b.race || ""} · ${b.class || ""}`;
+
+  const pillFaction = $("pillFaction");
+  pillFaction.textContent = factionLbl;
+  pillFaction.style.borderColor = b.faction === "Alliance" ? "rgba(88,166,255,0.5)" : "rgba(248,81,73,0.5)";
+  pillFaction.style.color = b.faction === "Alliance" ? "#79c0ff" : "#ff7b72";
+
+  const pillWarMode = $("pillWarMode");
+  const wm = Boolean(b.warMode);
+  pillWarMode.textContent = wm ? "Modo Guerra +15%" : "Modo Guerra OFF";
+  pillWarMode.style.color = wm ? "#f0b90b" : "#8b95a5";
+  pillWarMode.style.borderColor = wm ? "rgba(240,185,11,0.45)" : "var(--border)";
+
+  const ilvlAvg = Number(b.ilvlAvg || 0);
+  const ilvlEq = Number(b.ilvlEquipped || 0);
+  $("statIlvl").textContent = ilvlAvg > 0 ? `${ilvlAvg} (eq. ${ilvlEq})` : "—";
+  $("statGold").textContent = fmtGold(b.gold || 0);
+
+  const zone = b.zone || "—";
+  const subZone = b.subZone ? ` · ${b.subZone}` : "";
+  $("statZone").textContent = `${zone}${subZone}`;
+
+  const quests = cdata.quests || {};
+  $("statQuests").textContent = fmtInt(quests.completedCount || 0);
+
+  const xp = Number(b.xp || 0);
+  const xpMax = Number(b.xpMax || 0);
+  const rested = Number(b.restedXP || 0);
+  const lvl = Number(b.level || 0);
+  if (xpMax > 0) {
+    const pct = Math.max(0, Math.min(100, Math.round((xp / xpMax) * 100)));
+    $("xpLabel").textContent = `Experiencia (${pct}%)`;
+    $("xpText").textContent = `${fmtInt(xp)} / ${fmtInt(xpMax)} · Descanso: ${fmtInt(rested)}`;
+    $("xpBar").style.width = `${pct}%`;
+  } else {
+    $("xpLabel").textContent = lvl >= 90 ? "Nivel máximo (90)" : "Experiencia";
+    $("xpText").textContent = lvl >= 90 ? "Completado" : "Sin XP registrada";
+    $("xpBar").style.width = lvl >= 90 ? "100%" : "0%";
+  }
+
+  $("statUpdated").textContent = `Último escaneo en juego: ${b.lastUpdated || "—"}`;
+  $("placeholderCrest").textContent = getInitials(b.name || charKey);
+
+  // Render hero avatar fallback immediately while media loads
+  renderHeroAvatar(charKey, b.name || charKey, clsColor);
+
+  // Render detail subtabs
+  renderSubProfs(cdata);
+  renderSubReps(cdata);
+  renderSubQuests(cdata);
+  renderSubBank(cdata);
+
+  // Fetch / show full-body Armory render
+  loadCharacterMedia(charKey, b.realm || "", b.name || "", clsColor, false);
+}
+
+function renderHeroAvatar(charKey, name, clsColor) {
+  const media = state.mediaCache[charKey];
+  const img = $("heroAvatarImg");
+  const fb = $("heroAvatarInitials");
+  fb.textContent = getInitials(name);
+  fb.style.setProperty("--cls-color", clsColor);
+
+  const src = media?.has_avatar ? media.avatar_url : media?.has_render ? media.render_url : "";
+  if (src) {
+    img.src = src;
+    img.classList.remove("hidden");
+    fb.classList.add("hidden");
+    img.onerror = () => {
+      img.classList.add("hidden");
+      fb.classList.remove("hidden");
+    };
+  } else {
+    img.classList.add("hidden");
+    fb.classList.remove("hidden");
+  }
+}
+
+async function loadCharacterMedia(charKey, realm, name, clsColor, forceRefresh) {
+  const renderImg = $("heroRenderImg");
+  const placeholder = $("heroPlaceholder");
+  const placeholderText = $("placeholderText");
+  const sourcePill = $("mediaSourcePill");
+
+  const cached = state.mediaCache[charKey];
+  if (!forceRefresh && cached && (cached.has_render || cached.has_avatar)) {
+    applyHeroMediaVisual(charKey, cached, name, clsColor);
+    return;
+  }
+
+  renderImg.classList.add("hidden");
+  placeholder.classList.remove("hidden");
+  placeholderText.textContent = forceRefresh ? "Actualizando retrato..." : "Cargando modelo Armory...";
+  sourcePill.textContent = "Conectando...";
+
+  try {
+    const qs = new URLSearchParams({
+      realm,
+      name,
+      refresh: forceRefresh ? "1" : "0",
+    });
+    const info = await apiJson(`/api/media-info?${qs.toString()}`);
+    state.mediaCache[charKey] = info;
+
+    if (state.selectedKey !== charKey) {
+      renderCharList();
+      return;
+    }
+
+    applyHeroMediaVisual(charKey, info, name, clsColor);
+    renderCharList();
+    if (forceRefresh && (info.has_render || info.has_avatar)) {
+      showToast(`Imagen actualizada (${info.source || "Blizzard"})`);
+    } else if (forceRefresh && info.error) {
+      showToast(info.error, 4500);
+    }
+  } catch (err) {
+    if (state.selectedKey !== charKey) return;
+    placeholder.classList.remove("hidden");
+    placeholderText.textContent = err.message;
+    sourcePill.textContent = "Sin imagen";
+  }
+}
+
+function applyHeroMediaVisual(charKey, info, name, clsColor) {
+  const renderImg = $("heroRenderImg");
+  const placeholder = $("heroPlaceholder");
+  const placeholderText = $("placeholderText");
+  const sourcePill = $("mediaSourcePill");
+  const toggleBtn = $("btnToggleView");
+
+  renderHeroAvatar(charKey, name, clsColor);
+
+  const wantRender = state.viewMode === "render";
+  let url = "";
+  let isAvatarMode = false;
+
+  if (wantRender && info.has_render) {
+    url = info.render_url;
+    isAvatarMode = false;
+  } else if (!wantRender && info.has_avatar) {
+    url = info.avatar_url;
+    isAvatarMode = true;
+  } else if (info.has_render) {
+    url = info.render_url;
+    isAvatarMode = false;
+  } else if (info.has_avatar) {
+    url = info.avatar_url;
+    isAvatarMode = true;
+  }
+
+  toggleBtn.textContent = isAvatarMode ? "Cuerpo" : "Retrato";
+  toggleBtn.disabled = !(info.has_render && info.has_avatar);
+
+  if (url) {
+    renderImg.classList.toggle("avatar-mode", isAvatarMode);
+    renderImg.src = url;
+    renderImg.onload = () => {
+      if (state.selectedKey !== charKey) return;
+      renderImg.classList.remove("hidden");
+      placeholder.classList.add("hidden");
+    };
+    renderImg.onerror = () => {
+      if (state.selectedKey !== charKey) return;
+      renderImg.classList.add("hidden");
+      placeholder.classList.remove("hidden");
+      placeholderText.textContent = "Error al decodificar la imagen.";
+    };
+    sourcePill.textContent = info.source ? `Fuente: ${info.source}` : "Armory";
+  } else {
+    renderImg.classList.add("hidden");
+    placeholder.classList.remove("hidden");
+    placeholderText.textContent = info.error || "Sin retrato disponible. Configura tu API de Blizzard o entra al juego.";
+    sourcePill.textContent = "Sin imagen";
+  }
+}
+
+/* ---------------- Subtabs ---------------- */
+
+function renderSubProfs(cdata) {
+  const container = $("sub-profs");
+  const profs = cdata.professions || {};
+  const primary = toList(profs.primary);
+  const lines = toList(profs.skillLines);
+
+  let html = `<div class="section-title">Profesiones principales</div>`;
+  if (primary.length === 0) {
+    html += `<div class="muted mb-12">Sin profesiones principales registradas.</div>`;
+  } else {
+    html += `<div class="cards-grid">`;
+    for (const p of primary) {
+      const cur = Number(p.skillLevel || 0);
+      const max = Math.max(1, Number(p.maxSkillLevel || 1));
+      const pct = Math.min(100, Math.round((cur / max) * 100));
+      html += `
+        <div class="info-card">
+          <div class="info-card-head">
+            <span>${esc(p.name || "Profesión")}</span>
+            <span class="gold-text">${cur} / ${p.maxSkillLevel || 0}</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${pct}%;background:linear-gradient(90deg,#b78103,#f0b90b);"></div>
+          </div>
+          <div class="rep-sub">
+            <span>SkillLine ID: ${esc(p.skillLineID || "—")}</span>
+            <span>${pct}%</span>
+          </div>
+        </div>
+      `;
+    }
+    html += `</div>`;
+  }
+
+  html += `<div class="section-title">Especializaciones por expansión y Concentración</div>`;
+  if (lines.length === 0) {
+    html += `<div class="muted">Abre las ventanas de profesión en el juego con este personaje para registrar sus expansiones y concentración.</div>`;
+  } else {
+    html += `<div class="cards-grid">`;
+    for (const sl of lines) {
+      const cur = Number(sl.skillLevel || 0);
+      const max = Math.max(1, Number(sl.maxSkillLevel || 1));
+      const pct = Math.min(100, Math.round((cur / max) * 100));
+      const concMax = Number(sl.concentrationMax || 0);
+      const conc = Number(sl.concentration || 0);
+      const concPct = concMax > 0 ? Math.min(100, Math.round((conc / concMax) * 100)) : 0;
+
+      html += `
+        <div class="info-card">
+          <div class="info-card-head">
+            <span>${esc(sl.professionName || "Especialización")}</span>
+            <span class="blue-text">${cur} / ${sl.maxSkillLevel || 0}</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${pct}%;background:linear-gradient(90deg,#1f6feb,#58a6ff);"></div>
+          </div>
+          ${
+            concMax > 0
+              ? `
+            <div class="rep-sub mt-8">
+              <span class="cyan-text">Concentración</span>
+              <span class="cyan-text">${conc} / ${concMax}</span>
+            </div>
+            <div class="progress-track" style="margin-top:4px;">
+              <div class="progress-fill" style="width:${concPct}%;background:linear-gradient(90deg,#00a6b2,#39c5cf);"></div>
+            </div>`
+              : `<div class="rep-sub"><span>Sin concentración</span><span>${pct}%</span></div>`
+          }
+        </div>
+      `;
+    }
+    html += `</div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+function renderSubReps(cdata) {
+  const container = $("repsContainer");
+  const reps = toList(cdata.reputations);
+  const q = state.repQuery.trim().toLowerCase();
+  const priorityIds = new Set([1900, 1948, 1859]);
+
+  const filtered = reps
+    .filter((r) => r && (!q || String(r.name || "").toLowerCase().includes(q)))
+    .sort((a, b) => {
+      const pa = priorityIds.has(Number(a.factionID)) ? 0 : 1;
+      const pb = priorityIds.has(Number(b.factionID)) ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      const ra = Number(a.renownLevel || 0);
+      const rb = Number(b.renownLevel || 0);
+      if (ra !== rb) return rb - ra;
+      return String(a.name || "").localeCompare(String(b.name || ""), "es");
+    });
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="muted">No hay reputaciones registradas o coincidentes.</div>`;
+    return;
+  }
+
+  container.innerHTML = filtered
+    .map((r) => {
+      const isPin = priorityIds.has(Number(r.factionID));
+      const renown = Number(r.renownLevel || 0);
+      let standing = "";
+      let progLabel = "";
+      let pct = 0;
+      let barColor = "#58a6ff";
+
+      if (renown > 0) {
+        standing = `Renombre ${renown}`;
+        const cur = Number(r.currentStanding || 0);
+        const nxt = Number(r.nextThreshold || 0);
+        progLabel = nxt > 0 ? `${fmtInt(cur)} / ${fmtInt(nxt)}` : "Máximo";
+        pct = nxt > 0 ? Math.min(100, Math.round((cur / nxt) * 100)) : 100;
+        barColor = "#a371f7";
+      } else {
+        const react = Number(r.reaction || 4);
+        standing = REACTION_NAMES[react] || String(react);
+        barColor = REACTION_COLORS[react] || "#58a6ff";
+        const bottom = Number(r.atBottom || 0);
+        const cur = Math.max(0, Number(r.currentStanding || 0) - bottom);
+        const nxt = Math.max(0, Number(r.nextThreshold || 0) - bottom);
+        progLabel = nxt > 0 ? `${fmtInt(cur)} / ${fmtInt(nxt)}` : "Máximo";
+        pct = nxt > 0 ? Math.min(100, Math.round((cur / nxt) * 100)) : 100;
+      }
+
+      return `
+        <div class="rep-card ${isPin ? "pin" : ""}">
+          <div class="rep-top">
+            <span>${isPin ? "★ " : ""}${esc(r.name || "Facción")}</span>
+            <span style="color:${barColor}">${esc(standing)}</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${pct}%;background:${barColor};"></div>
+          </div>
+          <div class="rep-sub">
+            <span>ID ${esc(r.factionID || "—")}</span>
+            <span>${esc(progLabel)} (${pct}%)</span>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderSubQuests(cdata) {
+  const container = $("sub-quests");
+  const quests = cdata.quests || {};
+  const bop = quests.balanceOfPower || {};
+  const compIds = parseCsvSet(quests.completedIDs || "");
+
+  const azDone = compIds.has("42756");
+  const pwDone = Boolean(bop.powerWithinCompleted);
+  const finDone = Boolean(bop.finalQuestCompleted);
+
+  const insts = toList(cdata.savedInstances);
+  const active = toList(quests.active);
+
+  let html = `
+    <div class="section-title">Equilibrio de Poder (Balance of Power)</div>
+    <div class="cards-grid">
+      <div class="info-card">
+        <div class="info-card-head">
+          <span>Azsuna · Desde dentro (42756)</span>
+          <span class="tag ${azDone ? "ok" : "warn"}">${azDone ? "Completada" : "Pendiente"}</span>
+        </div>
+        <div class="muted" style="font-size:12px;">Cadena previa obligatoria con Kalecgos en Azsuna.</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-head">
+          <span>El poder interior (43496)</span>
+          <span class="tag ${pwDone ? "ok" : "warn"}">${pwDone ? "Completada" : "Pendiente"}</span>
+        </div>
+        <div class="muted" style="font-size:12px;">Inicio de la cadena en la Sede de Clase.</div>
+      </div>
+      <div class="info-card">
+        <div class="info-card-head">
+          <span>Misión final BoP (43533)</span>
+          <span class="tag ${finDone ? "ok" : "warn"}">${finDone ? "Completada" : "Pendiente"}</span>
+        </div>
+        <div class="muted" style="font-size:12px;">Desbloquea la apariencia de artefacto en toda la cuenta.</div>
+      </div>
+    </div>
+
+    <div class="section-title">Estancias y bandas guardadas (${insts.length})</div>
+    <div class="table-list mb-12">
+  `;
+
+  if (insts.length === 0) {
+    html += `<div class="muted mb-12">Sin bloqueos de banda o mazmorra activos.</div>`;
+  } else {
+    for (const inst of insts) {
+      const stateText = inst.extended ? "Ampliada" : inst.locked ? "Bloqueada" : "Libre";
+      const cls = inst.locked ? "warn" : "ok";
+      html += `
+        <div class="row-card">
+          <div>
+            <strong>${esc(inst.name || "Estancia")}</strong>
+            <span class="muted" style="margin-left:8px;">${esc(inst.difficultyName || "")}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="blue-text">${esc(inst.progress || "")}</span>
+            <span class="tag ${cls}">${stateText}</span>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  html += `</div><div class="section-title">Misiones activas en registro (${active.length})</div><div class="table-list">`;
+  if (active.length === 0) {
+    html += `<div class="muted">Sin misiones activas guardadas.</div>`;
+  } else {
+    for (const q of active) {
+      const done = Boolean(q.isComplete);
+      html += `
+        <div class="row-card">
+          <div>
+            <span class="muted" style="margin-right:8px;">#${esc(q.questID || "")}</span>
+            <strong>${esc(q.title || "Misión")}</strong>
+          </div>
+          <span class="tag ${done ? "ok" : "warn"}">${done ? "Lista para entregar" : "En curso"}</span>
+        </div>
+      `;
+    }
+  }
+  html += `</div>`;
+  container.innerHTML = html;
+}
+
+function renderSubBank(cdata) {
+  const container = $("sub-bank");
+  const currs = [...toList(cdata.currencies)];
+  currs.sort((a, b) => Number(b.quantity || 0) - Number(a.quantity || 0));
+
+  const bank = cdata.bank || {};
+  const items = toList(bank.items);
+
+  let html = `<div class="section-title">Monedas (${currs.length})</div>`;
+  if (currs.length === 0) {
+    html += `<div class="muted mb-12">Sin monedas registradas.</div>`;
+  } else {
+    html += `<div class="cards-grid">`;
+    for (const c of currs) {
+      const mx = Number(c.maxQuantity || 0);
+      html += `
+        <div class="info-card">
+          <div class="info-card-head">
+            <span>${esc(c.name || "Moneda")}</span>
+            <span class="gold-text">${fmtInt(c.quantity || 0)}${mx > 0 ? ` / ${fmtInt(mx)}` : ""}</span>
+          </div>
+          <div class="rep-sub">
+            <span>ID ${esc(c.currencyID || "—")}</span>
+            <span>${c.isAccountWide ? "Warbound" : "Personaje"}</span>
+          </div>
+        </div>
+      `;
+    }
+    html += `</div>`;
+  }
+
+  html += `
+    <div class="section-title">Banco personal (${items.length} objetos) · ${esc(bank.lastUpdated || "Sin escanear aún")}</div>
+    <div class="table-list">
+  `;
+  if (items.length === 0) {
+    html += `<div class="muted">Abre tu banco en el juego con el addon activo para guardar el contenido.</div>`;
+  } else {
+    for (const it of items) {
+      const q = Number(it.quality ?? 1);
+      const qColor = QUALITY_COLORS[q] || "#ffffff";
+      const qName = QUALITY_NAMES[q] || String(q);
+      html += `
+        <div class="row-card">
+          <strong style="color:${qColor}">${esc(it.name || "Objeto")}</strong>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="tag" style="color:${qColor}">${esc(qName)}</span>
+            <span class="gold-text">x${fmtInt(it.count || 1)}</span>
+          </div>
+        </div>
+      `;
+    }
+  }
+  html += `</div>`;
+  container.innerHTML = html;
+}
+
+/* ---------------- Tab 2: Gold & Global Banks ---------------- */
+
+function renderBanksTab() {
+  const acc = state.db.account || {};
+  const chars = state.db.characters || {};
+  const wbGold = Number(acc.warbandGold || 0);
+
+  const rows = [
+    {
+      label: "Banco de Banda Guerrera",
+      sub: "Compartido entre toda la cuenta",
+      gold: wbGold,
+      color: "#f0b90b",
+    },
+  ];
+
+  for (const [key, cdata] of Object.entries(chars)) {
+    const b = cdata.basic || {};
+    rows.push({
+      label: key,
+      sub: `${b.class || ""} · ${getFactionLabel(b.faction)}`,
+      gold: Number(b.gold || 0),
+      color: CLASS_COLORS[b.classFile] || "#58a6ff",
+    });
+  }
+
+  const maxGold = Math.max(1, ...rows.map((r) => r.gold));
+  rows.sort((a, b) => b.gold - a.gold);
+
+  $("goldBreakdown").innerHTML = rows
+    .map((r) => {
+      const pct = Math.max(r.gold > 0 ? 3 : 0, Math.round((r.gold / maxGold) * 100));
+      return `
+        <div class="gold-row">
+          <div class="gold-row-top">
+            <span style="color:${r.color}">${esc(r.label)}</span>
+            <span class="gold-text">${fmtGold(r.gold)}</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${pct}%;background:${r.color};"></div>
+          </div>
+          <div class="rep-sub"><span>${esc(r.sub)}</span></div>
+        </div>
+      `;
+    })
+    .join("");
+
+  renderGlobalBank();
+}
+
+function renderGlobalBank() {
+  const acc = state.db.account || {};
+  const chars = state.db.characters || {};
+  const q = state.globalBankQuery.trim().toLowerCase();
+
+  const items = [];
+  for (const it of toList(acc.warbandBank?.items)) {
+    if (it) items.push({ ...it, owner: "Banco Banda Guerrera" });
+  }
+  for (const [key, cdata] of Object.entries(chars)) {
+    for (const it of toList(cdata.bank?.items)) {
+      if (it) items.push({ ...it, owner: key });
+    }
+  }
+
+  items.sort((a, b) => Number(b.count || 1) - Number(a.count || 1));
+  const filtered = q
+    ? items.filter((it) => `${it.name || ""} ${it.owner} ${it.itemID || ""}`.toLowerCase().includes(q))
+    : items;
+
+  $("globalBankCount").textContent = `${filtered.length} objetos`;
+
+  if (filtered.length === 0) {
+    $("globalBankTable").innerHTML = `<div class="muted">No hay objetos guardados que coincidan.</div>`;
+    return;
+  }
+
+  $("globalBankTable").innerHTML = filtered
+    .slice(0, 400)
+    .map((it) => {
+      const qual = Number(it.quality ?? 1);
+      const qColor = QUALITY_COLORS[qual] || "#ffffff";
+      return `
+        <div class="row-card">
+          <div>
+            <strong style="color:${qColor}">${esc(it.name || "Objeto")}</strong>
+            <span class="muted" style="margin-left:8px;">ID ${esc(it.itemID || "—")}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="pill">${esc(it.owner)}</span>
+            <span class="gold-text">x${fmtInt(it.count || 1)}</span>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+/* ---------------- Tab 3: Progress & Goals ---------------- */
+
+function renderGoalsTab() {
+  const acc = state.db.account || {};
+  const chars = state.db.characters || {};
+  const achIds = parseCsvSet(acc.completedAchievementsIDs || "");
+
+  const allEntries = Object.entries(chars);
+  const lv80 = allEntries.filter(([, v]) => Number(v.basic?.level || 0) >= 80);
+  const lv90 = allEntries.filter(([, v]) => Number(v.basic?.level || 0) >= 90);
+  const staleChars = allEntries.filter(
+    ([, v]) => Number(v.basic?.gold || 0) === 0 && Number(v.quests?.completedCount || 0) === 0
+  );
+
+  // Card 1: Warband Mentors
+  const mPct80 = Math.min(100, Math.round((lv80.length / 5) * 100));
+  const mPct90 = Math.min(100, Math.round((lv90.length / 5) * 100));
+  const mentorsCard = `
+    <div class="goal-card">
+      <div class="info-card-head">
+        <h3>1. Mentores de Banda Guerrera (+25% XP)</h3>
+        <span class="tag ${lv80.length >= 5 ? "ok" : "warn"}">${Math.min(lv80.length, 5)} / 5 al 80+</span>
+      </div>
+      <div class="rep-sub"><span>Personajes al 80+</span><span>${lv80.length} / 5</span></div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width:${mPct80}%;background:#3fb950;"></div>
+      </div>
+      <div class="rep-sub mt-8"><span>Personajes al 90 (Midnight)</span><span>${lv90.length} / 5</span></div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width:${mPct90}%;background:#a371f7;"></div>
+      </div>
+      <div class="table-list mt-8">
+        ${allEntries
+          .sort((a, b) => Number(b[1].basic?.level || 0) - Number(a[1].basic?.level || 0))
+          .slice(0, 6)
+          .map(([k, v]) => {
+            const lvl = Number(v.basic?.level || 0);
+            const clsColor = CLASS_COLORS[v.basic?.classFile] || "#e6edf3";
+            return `
+              <div class="row-card">
+                <span style="color:${clsColor};font-weight:600;">${esc(k)}</span>
+                <span class="tag ${lvl >= 80 ? "ok" : ""}">Nv. ${lvl}</span>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+    </div>
+  `;
+
+  // Card 2: Balance of Power & Account Tints
+  const bopChecks = [
+    ["10994 · Una campaña gloriosa (Sede de Clase)", achIds.has("10994")],
+    ["11162 · Maestro piedra angular M+ (tinte M+)", achIds.has("11162")],
+    ["11788 · Monstruosidades desatadas (Jefes Mundo)", achIds.has("11788")],
+    ["11163 · Gloria del héroe de Legion (Mazmorras)", achIds.has("11163")],
+    ["10459 · Mejorando la historia (BoP cuenta)", Boolean(acc.improvingOnHistory) || achIds.has("10459")],
+  ];
+
+  const bopReps = [
+    { id: 1900, name: "Corte de Farondis", req: 6, reqLbl: "Honorable" },
+    { id: 1859, name: "Los Caídos de la Noche", req: 7, reqLbl: "Venerado" },
+    { id: 1948, name: "Valarjar", req: 7, reqLbl: "Venerado" },
+  ].map((spec) => {
+    let best = null;
+    for (const v of Object.values(chars)) {
+      for (const r of toList(v.reputations)) {
+        if (r && Number(r.factionID) === spec.id) {
+          if (!best || Number(r.reaction || 0) > Number(best.reaction || 0)) best = r;
+        }
+      }
+    }
+    return { ...spec, entry: best };
+  });
+
+  const bopCard = `
+    <div class="goal-card">
+      <div class="info-card-head">
+        <h3>2. Equilibrio de Poder y Tintes de Artefacto</h3>
+        <span class="tag ${bopChecks.filter((c) => c[1]).length === bopChecks.length ? "ok" : "warn"}">
+          ${bopChecks.filter((c) => c[1]).length}/${bopChecks.length} logros
+        </span>
+      </div>
+      <div class="table-list">
+        ${bopChecks
+          .map(
+            ([lbl, done]) => `
+            <div class="row-card">
+              <span>${esc(lbl)}</span>
+              <span class="tag ${done ? "ok" : "warn"}">${done ? "LISTO" : "PENDIENTE"}</span>
+            </div>`
+          )
+          .join("")}
+      </div>
+      <div class="section-title mt-8">Reputaciones de Legion requeridas</div>
+      <div class="table-list">
+        ${bopReps
+          .map((item) => {
+            if (!item.entry) {
+              return `<div class="row-card"><span>${esc(item.name)} (pide ${item.reqLbl})</span><span class="tag warn">Sin datos</span></div>`;
+            }
+            const react = Number(item.entry.reaction || 4);
+            const ok = react >= item.req;
+            return `
+              <div class="row-card">
+                <span>${esc(item.name)} · pide ${item.reqLbl}</span>
+                <span class="tag ${ok ? "ok" : "warn"}">${esc(REACTION_NAMES[react] || react)} (${ok ? "Cumple" : "Falta"})</span>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+    </div>
+  `;
+
+  // Card 3: Timewalking Badges
+  const badgeRows = [];
+  let badgeSum = 0;
+  for (const [k, v] of allEntries) {
+    for (const c of toList(v.currencies)) {
+      if (c && Number(c.currencyID) === 1166 && Number(c.quantity || 0) > 0) {
+        const q = Number(c.quantity);
+        badgeSum += q;
+        badgeRows.push([k, q, CLASS_COLORS[v.basic?.classFile] || "#e6edf3"]);
+      }
+    }
+  }
+  badgeRows.sort((a, b) => b[1] - a[1]);
+
+  const badgesCard = `
+    <div class="goal-card">
+      <div class="info-card-head">
+        <h3>3. Distintivos del Tiempo (Warbound)</h3>
+        <span class="tag ok">${fmtInt(badgeSum)} totales</span>
+      </div>
+      <div class="table-list">
+        ${
+          badgeRows.length === 0
+            ? `<div class="muted">Ningún personaje tiene Distintivos del Tiempo escaneados.</div>`
+            : badgeRows
+                .map(
+                  ([k, qty, color]) => `
+                  <div class="row-card">
+                    <span style="color:${color};font-weight:600;">${esc(k)}</span>
+                    <span class="cyan-text" style="font-weight:700;">${fmtInt(qty)}</span>
+                  </div>`
+                )
+                .join("")
+        }
+      </div>
+    </div>
+  `;
+
+  // Card 4: Addon Scan Health
+  const scanCard = `
+    <div class="goal-card">
+      <div class="info-card-head">
+        <h3>4. Estado de Escaneo del Addon</h3>
+        <span class="tag ${staleChars.length === 0 ? "ok" : "warn"}">
+          ${allEntries.length - staleChars.length}/${allEntries.length} actualizados
+        </span>
+      </div>
+      <div class="muted" style="font-size:12.5px;">
+        ${
+          staleChars.length === 0
+            ? "Todos tus personajes tienen oro, misiones y datos completos sincronizados."
+            : `${staleChars.length} personajes tienen 0 g y 0 misiones porque desconectaron antes de actualizar el addon. Entra 5 segundos en ellos y usa /wpt o recarga UI para actualizarlos.`
+        }
+      </div>
+      ${
+        staleChars.length > 0
+          ? `<div class="table-list mt-8">${staleChars
+              .map(([k, v]) => {
+                const clsColor = CLASS_COLORS[v.basic?.classFile] || "#e6edf3";
+                return `<div class="row-card"><span style="color:${clsColor}">${esc(k)}</span><span class="tag warn">Requiere re-login</span></div>`;
+              })
+              .join("")}</div>`
+          : ""
+      }
+    </div>
+  `;
+
+  $("goalsContainer").innerHTML = mentorsCard + bopCard + badgesCard + scanCard;
+}
+
+/* ---------------- Sync All & Settings Modal ---------------- */
+
+async function startFetchAllMedia() {
+  try {
+    await apiJson("/api/fetch-all", { method: "POST" });
+    showToast("Descargando imágenes de tus personajes...");
+    $("btnSyncAll").disabled = true;
+    pollSyncStatus();
+  } catch (err) {
+    showToast(`Error iniciando descarga: ${err.message}`, 4500);
+  }
+}
+
+function pollSyncStatus() {
+  if (state.syncPollTimer) clearInterval(state.syncPollTimer);
+  state.syncPollTimer = setInterval(async () => {
+    try {
+      const st = await apiJson("/api/fetch-all-status");
+      setStatus(`Sincronizando imágenes (${st.done}/${st.total}): ${st.current || ""}`);
+      if (!st.running) {
+        clearInterval(state.syncPollTimer);
+        state.syncPollTimer = null;
+        $("btnSyncAll").disabled = false;
+        showToast(`Imágenes sincronizadas: ${st.ok} de ${st.total} personajes.`);
+        const fresh = await apiJson("/api/data");
+        applyServerPayload(fresh);
+      }
+    } catch (_) {
+      clearInterval(state.syncPollTimer);
+      state.syncPollTimer = null;
+      $("btnSyncAll").disabled = false;
+    }
+  }, 900);
+}
+
+function openSettingsModal() {
+  $("cfgLuaPath").value = state.config.saved_vars_path || $("filePathText").textContent || "";
+  $("cfgRegion").value = state.config.region || "eu";
+  $("cfgClientId").value = state.config.blizzard_client_id || "";
+  $("cfgClientSecret").value = "";
+  $("cfgClientSecret").placeholder = state.config.has_secret
+    ? "•••••••• (guardado — déjalo vacío para mantenerlo)"
+    : "Tu Client Secret";
+  $("settingsModal").classList.remove("hidden");
+}
+
+function closeSettingsModal() {
+  $("settingsModal").classList.add("hidden");
+}
+
+/* ---------------- Event Listeners ---------------- */
+
+function bindEvents() {
+  // Main Navigation Tabs
+  document.querySelectorAll(".nav-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll(".nav-pill").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".main-content").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === `tab-${target}`);
+      });
+    });
+  });
+
+  // Character Subtabs
+  document.querySelectorAll(".subtab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sub = btn.dataset.sub;
+      document.querySelectorAll(".subtab").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".subpanel").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === `sub-${sub}`);
+      });
+    });
+  });
+
+  // Filters & Sorting
+  $("charSearch").addEventListener("input", (e) => {
+    state.searchQuery = e.target.value;
+    renderCharList();
+  });
+
+  document.querySelectorAll("#factionFilter .seg").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.factionFilter = btn.dataset.faction;
+      document.querySelectorAll("#factionFilter .seg").forEach((b) => b.classList.toggle("active", b === btn));
+      renderCharList();
+    });
+  });
+
+  $("charSort").addEventListener("change", (e) => {
+    state.sortBy = e.target.value;
+    renderCharList();
+  });
+
+  $("repSearch").addEventListener("input", (e) => {
+    state.repQuery = e.target.value;
+    const cdata = (state.db.characters || {})[state.selectedKey];
+    if (cdata) renderSubReps(cdata);
+  });
+
+  $("globalBankSearch").addEventListener("input", (e) => {
+    state.globalBankQuery = e.target.value;
+    renderGlobalBank();
+  });
+
+  // Stage Controls
+  $("btnToggleView").addEventListener("click", () => {
+    state.viewMode = state.viewMode === "render" ? "avatar" : "render";
+    const cdata = (state.db.characters || {})[state.selectedKey];
+    const info = state.mediaCache[state.selectedKey];
+    if (cdata && info) {
+      const b = cdata.basic || {};
+      applyHeroMediaVisual(state.selectedKey, info, b.name || state.selectedKey, CLASS_COLORS[b.classFile] || "#58a6ff");
+    }
+  });
+
+  $("btnRefreshPhoto").addEventListener("click", () => {
+    const cdata = (state.db.characters || {})[state.selectedKey];
+    if (!cdata) return;
+    const b = cdata.basic || {};
+    loadCharacterMedia(state.selectedKey, b.realm || "", b.name || "", CLASS_COLORS[b.classFile] || "#58a6ff", true);
+  });
+
+  // Header Actions
+  $("btnReload").addEventListener("click", async () => {
+    setStatus("Recargando archivo SavedVariables...");
+    try {
+      const data = await apiJson("/api/reload", { method: "POST" });
+      applyServerPayload(data);
+      showToast("Datos recargados desde el juego.");
+    } catch (err) {
+      showToast(`Error al recargar: ${err.message}`, 4500);
+    }
+  });
+
+  $("btnSyncAll").addEventListener("click", startFetchAllMedia);
+  $("btnSettings").addEventListener("click", openSettingsModal);
+
+  // Modal Controls
+  $("btnCloseModal").addEventListener("click", closeSettingsModal);
+  $("btnCancelSettings").addEventListener("click", closeSettingsModal);
+  $("settingsModal").addEventListener("click", (e) => {
+    if (e.target.id === "settingsModal") closeSettingsModal();
+  });
+
+  $("btnAutoDetect").addEventListener("click", async () => {
+    try {
+      const res = await apiJson("/api/autodetect", { method: "POST" });
+      if (res.path) {
+        $("cfgLuaPath").value = res.path;
+        showToast("Archivo SavedVariables detectado automáticamente.");
+      } else {
+        showToast("No se detectó WoWProgressTracker.lua automáticamente.", 4000);
+      }
+    } catch (err) {
+      showToast(err.message, 4000);
+    }
+  });
+
+  $("btnBrowseLua").addEventListener("click", async () => {
+    try {
+      const res = await apiJson("/api/browse-lua", { method: "POST" });
+      if (res.path) $("cfgLuaPath").value = res.path;
+    } catch (err) {
+      showToast(`No se pudo abrir el selector: ${err.message}`, 4000);
+    }
+  });
+
+  $("btnTestApi").addEventListener("click", async () => {
+    $("btnTestApi").disabled = true;
+    try {
+      const res = await apiJson("/api/test-api", {
+        method: "POST",
+        body: JSON.stringify({
+          region: $("cfgRegion").value,
+          blizzard_client_id: $("cfgClientId").value.trim(),
+          blizzard_client_secret: $("cfgClientSecret").value.trim(),
+        }),
+      });
+      showToast(res.message, res.ok ? 3500 : 5000);
+    } catch (err) {
+      showToast(`Error probando API: ${err.message}`, 5000);
+    } finally {
+      $("btnTestApi").disabled = false;
+    }
+  });
+
+  $("btnSaveSettings").addEventListener("click", async () => {
+    $("btnSaveSettings").disabled = true;
+    try {
+      const data = await apiJson("/api/config", {
+        method: "POST",
+        body: JSON.stringify({
+          saved_vars_path: $("cfgLuaPath").value.trim(),
+          region: $("cfgRegion").value,
+          blizzard_client_id: $("cfgClientId").value.trim(),
+          blizzard_client_secret: $("cfgClientSecret").value.trim(),
+        }),
+      });
+      closeSettingsModal();
+      applyServerPayload(data);
+      showToast("Configuración guardada y datos recargados.");
+    } catch (err) {
+      showToast(`Error guardando: ${err.message}`, 5000);
+    } finally {
+      $("btnSaveSettings").disabled = false;
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  bindEvents();
+  loadInitialData();
+});

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WoW Progress Viewer</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-coin" title="WoW Progress Viewer">
+          <svg viewBox="0 0 36 36" width="32" height="32">
+            <defs>
+              <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ffe58f"/>
+                <stop offset="50%" stop-color="#f0b90b"/>
+                <stop offset="100%" stop-color="#b87e00"/>
+              </linearGradient>
+            </defs>
+            <circle cx="18" cy="18" r="16" fill="#181c24" stroke="url(#goldGrad)" stroke-width="2.5"/>
+            <circle cx="18" cy="18" r="12" fill="none" stroke="rgba(240,185,11,0.35)" stroke-width="1"/>
+            <path d="M18 9 L24 16 H20 V26 H16 V16 H12 Z" fill="url(#goldGrad)"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">WoW Progress Viewer</div>
+          <div class="brand-sub" id="versionBadge">Cargando datos...</div>
+        </div>
+      </div>
+
+      <nav class="nav-pills" role="tablist">
+        <button class="nav-pill active" data-tab="chars">Personajes</button>
+        <button class="nav-pill" data-tab="banks">Oro y Bancos</button>
+        <button class="nav-pill" data-tab="goals">Progreso y Metas</button>
+      </nav>
+
+      <div class="top-actions">
+        <button class="btn" id="btnReload" title="Leer de nuevo WoWProgressTracker.lua">↻ Recargar .lua</button>
+        <button class="btn" id="btnSyncAll" title="Descargar fotos para todos los personajes">🖼 Fotos</button>
+        <button class="btn btn-gold" id="btnSettings" title="Configurar ruta .lua y API de Blizzard">⚙ API / Config</button>
+      </div>
+    </header>
+
+    <!-- Account KPI Strip -->
+    <section class="kpi-strip" id="kpiStrip">
+      <div class="kpi-card gold">
+        <span class="kpi-label">Oro Total (Cuenta)</span>
+        <strong class="kpi-val" id="kpiTotalGold">—</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Banco Banda Guerrera</span>
+        <strong class="kpi-val gold-text" id="kpiWbGold">—</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Oro en Personajes</span>
+        <strong class="kpi-val" id="kpiCharsGold">—</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Monturas</span>
+        <strong class="kpi-val blue-text" id="kpiMounts">—</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Logros</span>
+        <strong class="kpi-val green-text" id="kpiAch">—</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Mentores (80+ / 90)</span>
+        <strong class="kpi-val purple-text" id="kpiMentors">—</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Distintivos del Tiempo</span>
+        <strong class="kpi-val cyan-text" id="kpiBadges">—</strong>
+      </div>
+    </section>
+
+    <!-- TAB 1: PERSONAJES -->
+    <main class="main-content active" id="tab-chars">
+      <aside class="char-sidebar">
+        <div class="sidebar-controls">
+          <input type="text" id="charSearch" class="input" placeholder="Buscar personaje, clase, reino..." />
+          <div class="filter-row">
+            <div class="seg-group" id="factionFilter">
+              <button class="seg active" data-faction="all">Todos</button>
+              <button class="seg" data-faction="Alliance">Alianza</button>
+              <button class="seg" data-faction="Horde">Horda</button>
+            </div>
+            <select id="charSort" class="select">
+              <option value="level">Nivel ↓</option>
+              <option value="ilvl">ilvl ↓</option>
+              <option value="gold">Oro ↓</option>
+              <option value="name">Nombre A-Z</option>
+              <option value="realm">Reino</option>
+            </select>
+          </div>
+        </div>
+        <div class="char-list" id="charList"></div>
+      </aside>
+
+      <section class="char-detail" id="charDetail">
+        <!-- Hero Armory Card -->
+        <div class="hero-card" id="heroCard">
+          <div class="hero-stage" id="heroStage">
+            <div class="hero-spotlight" id="heroSpotlight"></div>
+            <div class="hero-floor"></div>
+            <img id="heroRenderImg" class="hero-render hidden" alt="Render del personaje" />
+            <div id="heroPlaceholder" class="hero-placeholder">
+              <div class="placeholder-crest" id="placeholderCrest">?</div>
+              <span id="placeholderText">Sin imagen todavía</span>
+            </div>
+            <div class="hero-stage-bar">
+              <span class="source-pill" id="mediaSourcePill">—</span>
+              <div class="stage-btns">
+                <button class="mini-btn" id="btnToggleView" title="Alternar cuerpo entero / retrato">Vista</button>
+                <button class="mini-btn" id="btnRefreshPhoto" title="Volver a descargar de la API">↻ Foto</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-info">
+            <div class="hero-header">
+              <div class="hero-avatar-wrap" id="heroAvatarWrap">
+                <img id="heroAvatarImg" class="hero-avatar hidden" alt="Avatar" />
+                <span id="heroAvatarInitials" class="hero-avatar-fallback">?</span>
+              </div>
+              <div>
+                <h1 class="hero-name" id="heroName">Selecciona un personaje</h1>
+                <div class="hero-subtitle" id="heroSub">—</div>
+              </div>
+              <div class="hero-badges">
+                <span class="pill" id="pillFaction">—</span>
+                <span class="pill" id="pillWarMode">—</span>
+              </div>
+            </div>
+
+            <div class="stat-grid">
+              <div class="stat-box">
+                <span class="stat-lbl">Nivel de objeto</span>
+                <strong class="stat-val" id="statIlvl">—</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-lbl">Oro del personaje</span>
+                <strong class="stat-val gold-text" id="statGold">—</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-lbl">Ubicación actual</span>
+                <strong class="stat-val" id="statZone">—</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-lbl">Misiones completadas</span>
+                <strong class="stat-val" id="statQuests">—</strong>
+              </div>
+            </div>
+
+            <div class="xp-block">
+              <div class="xp-top">
+                <span id="xpLabel">Experiencia</span>
+                <span id="xpText" class="muted">—</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill xp-fill" id="xpBar" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="scan-footer muted" id="statUpdated">Último escaneo: —</div>
+          </div>
+        </div>
+
+        <!-- Character Sub-navigation -->
+        <div class="subnav">
+          <button class="subtab active" data-sub="profs">Profesiones y Concentración</button>
+          <button class="subtab" data-sub="reps">Reputaciones</button>
+          <button class="subtab" data-sub="quests">Misiones y Estancias</button>
+          <button class="subtab" data-sub="bank">Monedas y Banco</button>
+        </div>
+
+        <div class="subpanel active" id="sub-profs"></div>
+        <div class="subpanel" id="sub-reps">
+          <div class="subpanel-toolbar">
+            <input type="text" id="repSearch" class="input" placeholder="Filtrar reputación (ej. Valarjar, Farondis, Hilos...)"/>
+          </div>
+          <div id="repsContainer" class="reps-grid"></div>
+        </div>
+        <div class="subpanel" id="sub-quests"></div>
+        <div class="subpanel" id="sub-bank"></div>
+      </section>
+    </main>
+
+    <!-- TAB 2: ORO Y BANCOS -->
+    <main class="main-content" id="tab-banks">
+      <div class="banks-layout">
+        <div class="panel-box">
+          <h2 class="panel-title">Distribución de Oro</h2>
+          <div id="goldBreakdown" class="gold-list"></div>
+        </div>
+        <div class="panel-box">
+          <div class="panel-header-row">
+            <h2 class="panel-title">Buscador Global de Bancos</h2>
+            <span class="muted" id="globalBankCount">0 objetos</span>
+          </div>
+          <input type="text" id="globalBankSearch" class="input mb-12" placeholder="Buscar objeto en todos tus bancos y Banco de Banda Guerrera..." />
+          <div id="globalBankTable" class="items-list"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 3: PROGRESO Y METAS -->
+    <main class="main-content" id="tab-goals">
+      <div class="goals-grid" id="goalsContainer"></div>
+    </main>
+
+    <!-- Footer Status -->
+    <footer class="statusbar">
+      <span id="statusText">Listo.</span>
+      <span id="filePathText" class="muted"></span>
+    </footer>
+  </div>
+
+  <!-- Settings / API Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Configuración y API oficial de Blizzard</h2>
+        <button class="close-btn" id="btnCloseModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-lbl">Archivo SavedVariables (WoWProgressTracker.lua)</label>
+        <div class="field-row">
+          <input type="text" id="cfgLuaPath" class="input" placeholder="D:\World of Warcraft\_retail_\WTF\Account\...\WoWProgressTracker.lua" />
+          <button class="btn" id="btnAutoDetect">Auto</button>
+          <button class="btn" id="btnBrowseLua">Examinar</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <h3 class="modal-subtitle">Credenciales API Battle.net (fotos de todos tus personajes)</h3>
+        <div class="field-grid">
+          <div>
+            <label class="field-lbl">Región</label>
+            <select id="cfgRegion" class="select full">
+              <option value="eu">Europa (EU)</option>
+              <option value="us">América (US)</option>
+              <option value="kr">Corea (KR)</option>
+              <option value="tw">Taiwán (TW)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-lbl">Client ID</label>
+            <input type="text" id="cfgClientId" class="input" placeholder="Tu Client ID de develop.battle.net" />
+          </div>
+        </div>
+        <label class="field-lbl mt-8">Client Secret</label>
+        <input type="password" id="cfgClientSecret" class="input" placeholder="Tu Client Secret" />
+
+        <div class="help-box">
+          <strong>Cómo conseguir claves gratis en 1 minuto:</strong>
+          <ol>
+            <li>Entra en <code>https://develop.battle.net/access/clients</code> con tu cuenta de Battle.net.</li>
+            <li>Pulsa <strong>+ Create Client</strong> (nombre libre y Redirect URL: <code>http://localhost</code>).</li>
+            <li>Copia aquí el <strong>Client ID</strong> y <strong>Client Secret</strong> (se guardan solo en tu PC en <code>%LOCALAPPDATA%\WoWProgressApp\config.json</code>).</li>
+          </ol>
+          <div class="muted">Sin claves, la app ya intenta cargar fotos automáticamente vía Raider.IO / CDN para los personajes indexados.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnTestApi">Probar API Blizzard</button>
+        <div class="spacer"></div>
+        <button class="btn" id="btnCancelSettings">Cancelar</button>
+        <button class="btn btn-gold" id="btnSaveSettings">Guardar y recargar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

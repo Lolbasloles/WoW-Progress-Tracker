@@ -1,7 +1,11 @@
-# Ignorar archivos de SavedVariables o exportaciones de personajes
+# Ignorar archivos de SavedVariables, cache y credenciales locales
 SavedVariables/
 *.lua.bak
 *SavedVariables*
 *export*.lua
+__pycache__/
+*.pyc
+config.json
+cache/
 .DS_Store
 Thumbs.db

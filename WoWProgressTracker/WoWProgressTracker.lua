@@ -496,16 +496,35 @@ local function ScanBankAndWarband()
 end
 
 local function RunCharacterScan()
+    -- Durante logout/cierre WoW devuelve 0/vacio en varias APIs; no sobrescribir datos validos
+    local lvl = UnitLevel("player") or 0
+    if lvl <= 0 then
+        return
+    end
+
     WoWProgressTrackerDB = WoWProgressTrackerDB or {}
     WoWProgressTrackerDB.characters = WoWProgressTrackerDB.characters or {}
 
     local charKey = GetCharKey()
-    local existingBank = WoWProgressTrackerDB.characters[charKey] and WoWProgressTrackerDB.characters[charKey].bank
+    local prev = WoWProgressTrackerDB.characters[charKey] or {}
+    local existingBank = prev.bank
+    local quests = ScanQuests()
+    if (quests.completedCount or 0) == 0 and prev.quests and (prev.quests.completedCount or 0) > 0 then
+        quests.completedCount = prev.quests.completedCount
+        quests.completedIDs = prev.quests.completedIDs
+        quests.balanceOfPower = prev.quests.balanceOfPower
+    end
+
+    local basic = ScanBasicInfo()
+    if (basic.gold or 0) == 0 and (basic.ilvlAvg or 0) == 0 and prev.basic and (prev.basic.ilvlAvg or 0) > 0 then
+        return
+    end
+
     WoWProgressTrackerDB.characters[charKey] = {
-        basic = ScanBasicInfo(),
+        basic = basic,
         professions = ScanProfessions(),
         reputations = ScanReputations(),
-        quests = ScanQuests(),
+        quests = quests,
         savedInstances = ScanSavedInstances(),
         currencies = ScanCurrencies(),
         bank = existingBank,
@@ -536,6 +555,7 @@ end
 local hasScannedThisSession = false
 local isBankOpen = false
 local bankScanPending = false
+local charScanPending = false
 
 local function ScheduleBankScan()
     if bankScanPending then return end
@@ -548,11 +568,23 @@ local function ScheduleBankScan()
     end)
 end
 
+local function ScheduleCharScan(delay)
+    if charScanPending then return end
+    charScanPending = true
+    C_Timer.After(delay or 5, function()
+        charScanPending = false
+        RunCharacterScan()
+    end)
+end
+
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_LOGOUT")
 frame:RegisterEvent("BANKFRAME_OPENED")
 frame:RegisterEvent("BANKFRAME_CLOSED")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
+frame:RegisterEvent("QUEST_TURNED_IN")
+frame:RegisterEvent("PLAYER_LEVEL_UP")
+frame:RegisterEvent("PLAYER_MONEY")
 
 frame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" then
@@ -562,6 +594,8 @@ frame:SetScript("OnEvent", function(_, event)
                 RunCharacterScan()
             end)
         end
+    elseif event == "QUEST_TURNED_IN" or event == "PLAYER_LEVEL_UP" or event == "PLAYER_MONEY" then
+        ScheduleCharScan(3)
     elseif event == "BANKFRAME_OPENED" then
         isBankOpen = true
         ScheduleBankScan()
@@ -572,11 +606,20 @@ frame:SetScript("OnEvent", function(_, event)
             ScheduleBankScan()
         end
     elseif event == "PLAYER_LOGOUT" then
-        RunCharacterScan()
         WoWProgressTrackerDB = WoWProgressTrackerDB or {}
-        local prevBank = WoWProgressTrackerDB.account and WoWProgressTrackerDB.account.warbandBank
-        local prevWarbandGold = WoWProgressTrackerDB.account and WoWProgressTrackerDB.account.warbandGold
-        WoWProgressTrackerDB.account = ScanAccountData()
+        local prevAccount = WoWProgressTrackerDB.account or {}
+        local prevBank = prevAccount.warbandBank
+        local prevWarbandGold = prevAccount.warbandGold
+        local nextAccount = ScanAccountData()
+        if (nextAccount.completedAchievementsCount or 0) == 0 and (prevAccount.completedAchievementsCount or 0) > 0 then
+            nextAccount.completedAchievementsCount = prevAccount.completedAchievementsCount
+            nextAccount.completedAchievementsIDs = prevAccount.completedAchievementsIDs
+            nextAccount.improvingOnHistory = prevAccount.improvingOnHistory
+        end
+        if (nextAccount.mountsCollected or 0) == 0 and (prevAccount.mountsCollected or 0) > 0 then
+            nextAccount.mountsCollected = prevAccount.mountsCollected
+        end
+        WoWProgressTrackerDB.account = nextAccount
         WoWProgressTrackerDB.account.warbandBank = prevBank
         WoWProgressTrackerDB.account.warbandGold = prevWarbandGold
     end

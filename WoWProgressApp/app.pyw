@@ -12,10 +12,11 @@ from pathlib import Path
 import threading
 import time
 from typing import Any, Optional
+import urllib.request
 from urllib.parse import parse_qs, quote, urlparse
 import webbrowser
 
-from blizzard_api import CharacterMediaClient, MediaResult, load_config, save_config
+from blizzard_api import APP_DATA_DIR, CharacterMediaClient, MediaResult, load_config, save_config
 from lua_parser import LuaParseError, find_saved_variables_files, parse_wow_saved_variables
 
 try:
@@ -26,6 +27,8 @@ except Exception:
 APP_DIR = Path(__file__).resolve().parent
 UI_DIR = APP_DIR / "ui"
 ICON_PATH = APP_DIR / "app.ico"
+ARTIFACT_CATALOG_PATH = APP_DIR / "artifacts_catalog.json"
+ARTIFACT_CACHE_DIR = Path(APP_DATA_DIR) / "cache" / "artifacts"
 
 
 def _detect_image_mime(data: bytes) -> str:
@@ -51,6 +54,7 @@ class AppState:
         self.detected_files: list[str] = []
         self.media_version: int = int(time.time())
         self.window: Any = None
+        self.artifact_catalog: dict[str, Any] = self._load_artifact_catalog()
         self.fetch_all_state: dict[str, Any] = {
             "running": False,
             "done": 0,
@@ -59,6 +63,179 @@ class AppState:
             "current": "",
         }
         self.reload_lua()
+
+    def _load_artifact_catalog(self) -> dict[str, Any]:
+        if not ARTIFACT_CATALOG_PATH.is_file():
+            return {"artifacts": []}
+        try:
+            return json.loads(ARTIFACT_CATALOG_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            return {"artifacts": []}
+
+    def _find_artifact_url(self, fname: str) -> str:
+        for art in self.artifact_catalog.get("artifacts") or []:
+            for s in art.get("sets") or []:
+                for t in s.get("tints") or []:
+                    if t.get("imageFile") == fname and t.get("imageUrl"):
+                        return str(t["imageUrl"])
+        return ""
+
+    def get_artifact_image_bytes(self, fname: str) -> Optional[bytes]:
+        if not fname or "/" in fname or "\\" in fname or ".." in fname:
+            return None
+        ARTIFACT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        local_path = ARTIFACT_CACHE_DIR / fname
+        if local_path.is_file() and local_path.stat().st_size > 0:
+            return local_path.read_bytes()
+        url = self._find_artifact_url(fname)
+        if not url:
+            return None
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "WoWProgressApp/1.0"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = resp.read()
+            if data:
+                local_path.write_bytes(data)
+                return data
+        except Exception:
+            return None
+        return None
+
+    def build_artifacts_payload(self) -> dict[str, Any]:
+        with self.lock:
+            acc = self.db.get("account") or {}
+            chars = self.db.get("characters") or {}
+
+            ach_ids = {
+                x.strip()
+                for x in str(acc.get("completedAchievementsIDs") or "").split(",")
+                if x.strip()
+            }
+            raw_sources = str(acc.get("legionArtifactSources") or "")
+            has_exact_scan = bool(raw_sources.strip())
+            collected_sources = {
+                int(x.strip())
+                for x in raw_sources.split(",")
+                if x.strip().isdigit()
+            }
+
+            honor_level = int(acc.get("honorLevel") or 0)
+            if honor_level == 0:
+                if "12907" in ach_ids:
+                    honor_level = 80
+                elif "12904" in ach_ids:
+                    honor_level = 50
+                elif "12902" in ach_ids:
+                    honor_level = 30
+                elif "12894" in ach_ids:
+                    honor_level = 10
+
+            bop_done = bool(acc.get("improvingOnHistory")) or ("10459" in ach_ids) or ("40016" in ach_ids)
+            has_archeo = "10602" in ach_ids
+            has_monst = "11160" in ach_ids
+            has_mplus = "11162" in ach_ids
+            has_glory = "11163" in ach_ids
+
+            user_classes: dict[str, list[dict[str, Any]]] = {}
+            for key, cdata in chars.items():
+                b = (cdata or {}).get("basic") or {}
+                cf = b.get("classFile")
+                if cf:
+                    user_classes.setdefault(cf, []).append(
+                        {
+                            "key": key,
+                            "name": b.get("name", key),
+                            "level": int(b.get("level") or 0),
+                            "questsCount": int(((cdata or {}).get("quests") or {}).get("completedCount") or 0),
+                        }
+                    )
+            for lst in user_classes.values():
+                lst.sort(key=lambda c: (-c["level"], c["name"]))
+
+            honor_reqs = {1: 10, 2: 30, 3: 50, 4: 80}
+            enriched_artifacts: list[dict[str, Any]] = []
+            total_tints = 0
+            unlocked_tints = 0
+
+            for art in self.artifact_catalog.get("artifacts") or []:
+                sets_copy: list[dict[str, Any]] = []
+                for s in art.get("sets") or []:
+                    cat = s.get("category", "")
+                    tints_copy: list[dict[str, Any]] = []
+                    for t in s.get("tints") or []:
+                        sid = t.get("sourceID")
+                        tidx = int(t.get("tintIndex") or 1)
+                        status = "unknown"
+                        status_label = "Requiere /wpt en juego"
+
+                        if has_exact_scan and sid:
+                            if sid in collected_sources:
+                                status = "unlocked"
+                                status_label = "Desbloqueado"
+                            else:
+                                status = "locked"
+                                status_label = "Bloqueado"
+                        else:
+                            if cat == "valorous":
+                                if tidx == 1:
+                                    status = "unlocked" if bop_done else "locked"
+                                    status_label = "Desbloqueado (Cuenta)" if bop_done else "Pendiente (BoP)"
+                                elif tidx == 2:
+                                    if bop_done and has_monst:
+                                        status, status_label = "unlocked", "Desbloqueado (Cuenta)"
+                                    elif has_monst:
+                                        status, status_label = "partial", "Logro listo · Falta BoP"
+                                    else:
+                                        status, status_label = "locked", "Pendiente"
+                                elif tidx == 3:
+                                    if bop_done and has_mplus:
+                                        status, status_label = "unlocked", "Desbloqueado (Cuenta)"
+                                    elif has_mplus:
+                                        status, status_label = "partial", "Logro M+ listo · Falta BoP"
+                                    else:
+                                        status, status_label = "locked", "Pendiente"
+                                elif tidx == 4:
+                                    if bop_done and has_glory:
+                                        status, status_label = "unlocked", "Desbloqueado (Cuenta)"
+                                    elif has_glory:
+                                        status, status_label = "partial", "Gloria lista · Falta BoP"
+                                    else:
+                                        status, status_label = "locked", "Pendiente"
+                            elif cat == "wartorn":
+                                req_h = honor_reqs.get(tidx, 80)
+                                if honor_level >= req_h:
+                                    status, status_label = "unlocked", f"Desbloqueado (Honor {req_h})"
+                                else:
+                                    status, status_label = "locked", f"Pide Honor {req_h}"
+                            elif cat == "upgraded" and tidx == 4:
+                                if has_archeo:
+                                    status, status_label = "unlocked", "Desbloqueado (Cuenta)"
+                                else:
+                                    status, status_label = "locked", "Falta 'Abrir aquí'"
+
+                        if tidx <= 4 and not t.get("note"):
+                            total_tints += 1
+                            if status == "unlocked":
+                                unlocked_tints += 1
+
+                        tints_copy.append({**t, "status": status, "statusLabel": status_label})
+                    sets_copy.append({**s, "tints": tints_copy})
+                enriched_artifacts.append({**art, "sets": sets_copy})
+
+            return {
+                "has_exact_transmog_scan": has_exact_scan,
+                "honor_level": honor_level,
+                "bop_done": bop_done,
+                "has_mplus": has_mplus,
+                "has_monst": has_monst,
+                "has_glory": has_glory,
+                "has_archeo": has_archeo,
+                "has_campaign": "10994" in ach_ids,
+                "total_tints": total_tints,
+                "unlocked_tints": unlocked_tints,
+                "user_classes": user_classes,
+                "artifacts": enriched_artifacts,
+            }
 
     def _resolve_lua_path(self) -> str:
         self.detected_files = find_saved_variables_files()
@@ -251,6 +428,17 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
                 return
             if path == "/api/data":
                 self._send_json(HTTPStatus.OK, app_state.build_payload())
+                return
+            if path == "/api/artifacts":
+                self._send_json(HTTPStatus.OK, app_state.build_artifacts_payload())
+                return
+            if path == "/api/artifact-img":
+                fname = (qs.get("file") or [""])[0]
+                raw = app_state.get_artifact_image_bytes(fname)
+                if not raw:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Imagen de artefacto no encontrada"})
+                    return
+                self._send_bytes(HTTPStatus.OK, _detect_image_mime(raw), raw)
                 return
             if path == "/api/media-info":
                 realm = (qs.get("realm") or [""])[0]

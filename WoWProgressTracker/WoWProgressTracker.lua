@@ -31,6 +31,38 @@ local function GetCharKey()
     return name .. "-" .. realm
 end
 
+local LEGION_ARTIFACT_SOURCE_IDS = {
+    69077,69078,69079,69080,70215,70216,70217,70218,70219,70220,70221,70222,70223,72790,72791,72792,72793,72794,72795,72796,72797,72798,72799,72800,72801,
+    72806,72807,72808,72809,73398,73399,73400,73401,73402,73403,73404,73405,73409,73410,73411,73412,73415,73416,73417,73418,73419,73420,73421,73422,73502,
+    73503,73504,73505,73506,73507,73508,73509,73510,73511,73512,73513,73514,73515,73516,73517,73667,73672,73675,73676,73677,73678,73679,73680,73681,73682,
+    73683,73684,73685,73686,73687,73688,73689,73690,73691,73692,73693,73694,73716,73770,73865,73866,73867,73868,73869,73870,73871,73872,73873,73874,73875,
+    73876,73877,73878,73879,73880,73885,73886,73887,73888,73889,73890,73891,73892,73893,73894,73895,73896,73897,73898,73899,73900,73901,73902,73903,73904,
+    74460,74461,74462,74463,74464,74465,74466,74467,74468,74469,74470,74471,74472,74473,74474,74475,74476,74477,74478,74479,74595,74596,74597,74598,74599,
+    74600,74601,74602,74603,74604,74605,74606,74607,74608,74609,74610,74611,74612,74613,74614,75200,75201,75202,75203,75204,75205,75206,75207,75208,75209,
+    75210,75211,75212,75213,75214,75215,75216,75217,75218,75220,75221,75222,76173,76174,76175,76176,76177,76178,76179,76180,76181,76182,76183,76184,76185,
+    76186,76187,76188,76335,76520,76521,76523,76525,76526,76527,76528,76529,76530,76532,76533,76534,76535,76536,76538,76539,76540,76543,76544,76545,76546,
+    76547,76548,76549,76550,76551,76552,76553,76554,76555,76556,76557,76820,76821,76822,76823,76824,76825,76826,76827,76828,76829,76830,76831,76832,76833,
+    76834,76835,76836,76837,76838,76930,76931,76932,76933,76934,76935,76936,76937,76938,76939,76940,76941,76942,76943,76950,76951,76952,76953,76954,76955,
+    76956,76961,76962,76963,76964,76965,76966,76967,76968,76969,76970,76971,76972,76973,76974,76975,76980,76981,76982,76983,76984,76985,76986,76987,76988,
+    76989,76990,76991,76992,76993,76994,76995,76996,76997,76998,76999,77000,77001,77002,77003,77004,77005,77006,77007,77008,77009,77010,77011,77012,77013,
+    77014,77015,77016,77017,77018,77019,77020,77021,77025,77026,77027,77028,77029,77030,77031,77032,77033,77034,77035,77036,77037,77038,77039,77045,77046,
+    77047,77048,77049,77050,77051,77052,77053,77054,77055,77056,77057,77058,77059,77060,77061,77062,77063,77064,77065,77066,77067,77068,77069,77070,77071,
+    77072,77073,77074,77075,77076,77077,77078,77083,77084,77085,77086,77087,77088,77089,77090,77091,77092,77093,77094,77095,77096,77097,77098,77099,77100,
+    77101,77102,77103,77104,77105,77106,77107,77108,77109,77110,77111,77112,77113,77114,77115,77116,77117,77118,77119,77120,77145,77146,77155,77156,77157,
+    77158,77159,77160,77161,77162,77163,77164,77165,77166,77167,77168,77169,77170,77171,77172,77173,77174,77237,77238,77239,77240,77241,77246,77247,77248,
+    77249,77250,77251,77252,77253,77308,77309,77310,77311,77313,77314,77315,77316,77317,77318,77319,77320,77321,77322,77323,77328,77329,77330,77331,77371,
+    77372,77373,77374,77375,77376,77377,77378,77379,77380,77381,77382,77383,77384,77385,77386,77387,77388,77389,77390,77391,77392,77393,77394,77395,77396,
+    77397,77398,77399,77400,77405,77406,77407,77408,77429,77430,77431,77432,77434,77435,77436,77441,77442,77443,77444,77445,77446,77447,77448,77653,77654,
+    77655,77656,77657,77658,77659,77660,77661,77662,77663,77668,77669,77670,77671,77672,77673,77674,77675,77676,77677,77678,77679,77680,77681,77682,77683,
+    77684,77685,77686,77710,77711,77712,77713,77714,77715,77716,77717,77718,77719,77720,77721,77722,77723,77724,77729,77730,77731,77732,77733,77734,77735,
+    77736,77737,77738,77739,77744,77745,77746,77747,77887,77888,77889,77890,77891,77892,77893,77894,77895,77896,77897,77898,77899,77900,77901,77902,78421,
+    78422,78423,80386,80387,80388,80389,80545,80546,80547,80548,80550,80551,80552,80553,80603,80604,80605,80606,80608,80609,80610,80611,80612,80613,80614,
+    80615,80624,80625,80626,80627,80648,80649,80650,80651,80660,80661,80662,80663,80672,80673,80674,80675,80688,80689,80690,80691,80696,80697,80698,80699,
+    80704,80705,80706,80707,80708,80709,80710,80711,80724,80725,80726,80727,80732,80733,80734,80735,80740,80741,80742,80743,80748,80749,80750,80751,80764,
+    80765,80766,80767,80768,80769,80770,80771,96470,96471,96472,96473,96474,96475,96476,96477,96478,96479,96480,96481,96486,96487,96488,96489,97353,97354,
+    97355,97356,97357,97358,97359,97360,97361,97362,97363,97364,97369,97370,97371,97372
+}
+
 local function ScanBasicInfo()
     local name = UnitName("player")
     local realm = GetRealmName()
@@ -382,6 +414,30 @@ local function ScanAccountData()
 
     local version, build = GetBuildInfo()
 
+    local honorLevel = 0
+    if UnitHonorLevel then
+        local okH, hVal = SafeCall(UnitHonorLevel, "player")
+        if okH and hVal then honorLevel = hVal end
+    end
+
+    local collectedArt = {}
+    if C_TransmogCollection then
+        for _, sid in ipairs(LEGION_ARTIFACT_SOURCE_IDS) do
+            local collected = false
+            if C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance then
+                local okC, resC = SafeCall(C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance, sid)
+                if okC and resC then collected = true end
+            end
+            if not collected and C_TransmogCollection.GetAppearanceSourceInfo then
+                local okI, _, _, _, _, isCol = SafeCall(C_TransmogCollection.GetAppearanceSourceInfo, sid)
+                if okI and isCol then collected = true end
+            end
+            if collected then
+                table.insert(collectedArt, tostring(sid))
+            end
+        end
+    end
+
     return {
         lastUpdated = date("%Y-%m-%d %H:%M:%S"),
         lastCharacter = GetCharKey(),
@@ -390,9 +446,11 @@ local function ScanAccountData()
         totalTrackedGold = totalGold,
         mountsCollected = mountsCollected,
         toysCollected = toysCollected,
+        honorLevel = honorLevel,
         improvingOnHistory = improvingOnHistory,
         completedAchievementsCount = achCount,
         completedAchievementsIDs = table.concat(completedAch, ","),
+        legionArtifactSources = table.concat(collectedArt, ","),
     }
 end
 
@@ -592,6 +650,20 @@ frame:SetScript("OnEvent", function(_, event)
             hasScannedThisSession = true
             C_Timer.After(4, function()
                 RunCharacterScan()
+                WoWProgressTrackerDB = WoWProgressTrackerDB or {}
+                local prevAccount = WoWProgressTrackerDB.account or {}
+                local prevBank = prevAccount.warbandBank
+                local prevWarbandGold = prevAccount.warbandGold
+                local nextAccount = ScanAccountData()
+                if (nextAccount.legionArtifactSources == "" or nextAccount.legionArtifactSources == nil) and prevAccount.legionArtifactSources and prevAccount.legionArtifactSources ~= "" then
+                    nextAccount.legionArtifactSources = prevAccount.legionArtifactSources
+                end
+                if (nextAccount.honorLevel or 0) == 0 and (prevAccount.honorLevel or 0) > 0 then
+                    nextAccount.honorLevel = prevAccount.honorLevel
+                end
+                WoWProgressTrackerDB.account = nextAccount
+                WoWProgressTrackerDB.account.warbandBank = prevBank
+                WoWProgressTrackerDB.account.warbandGold = prevWarbandGold
             end)
         end
     elseif event == "QUEST_TURNED_IN" or event == "PLAYER_LEVEL_UP" or event == "PLAYER_MONEY" then
@@ -618,6 +690,12 @@ frame:SetScript("OnEvent", function(_, event)
         end
         if (nextAccount.mountsCollected or 0) == 0 and (prevAccount.mountsCollected or 0) > 0 then
             nextAccount.mountsCollected = prevAccount.mountsCollected
+        end
+        if (nextAccount.legionArtifactSources == "" or nextAccount.legionArtifactSources == nil) and prevAccount.legionArtifactSources and prevAccount.legionArtifactSources ~= "" then
+            nextAccount.legionArtifactSources = prevAccount.legionArtifactSources
+        end
+        if (nextAccount.honorLevel or 0) == 0 and (prevAccount.honorLevel or 0) > 0 then
+            nextAccount.honorLevel = prevAccount.honorLevel
         end
         WoWProgressTrackerDB.account = nextAccount
         WoWProgressTrackerDB.account.warbandBank = prevBank

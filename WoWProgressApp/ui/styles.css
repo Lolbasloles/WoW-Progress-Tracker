@@ -69,10 +69,11 @@ select:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   padding: 10px 18px;
   background: rgba(16, 21, 31, 0.94);
   border-bottom: 1px solid var(--border);
-  gap: 16px;
+  gap: 12px 16px;
 }
 
 .brand {
@@ -108,9 +109,10 @@ select:focus-visible,
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
-  padding: 7px 16px;
+  padding: 7px 14px;
   border-radius: 7px;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -150,8 +152,8 @@ select:focus-visible,
 /* KPI Strip */
 .kpi-strip {
   display: grid;
-  grid-template-columns: repeat(7, minmax(110px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(8, minmax(105px, 1fr));
+  gap: 9px;
   padding: 10px 18px;
   background: rgba(16, 21, 31, 0.55);
   border-bottom: 1px solid var(--border);
@@ -161,11 +163,13 @@ select:focus-visible,
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 8px 12px;
+  padding: 8px 11px;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
+.kpi-card.clickable { cursor: pointer; transition: border-color 0.14s, background 0.14s; }
+.kpi-card.clickable:hover { border-color: var(--border-gold); background: var(--bg-card-hover); }
 
 .kpi-card.gold {
   border-color: var(--border-gold);
@@ -495,9 +499,19 @@ select:focus-visible,
   font-size: 17px;
 }
 
+.hero-header > div:nth-child(2) {
+  min-width: 0;
+  flex: 1 1 180px;
+}
 .hero-name { font-size: 24px; font-weight: 800; line-height: 1.1; }
 .hero-subtitle { font-size: 13.5px; color: var(--muted); margin-top: 3px; }
-.hero-badges { margin-left: auto; display: flex; gap: 6px; }
+.hero-badges {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 
 .pill {
   font-size: 11.5px;
@@ -506,10 +520,8 @@ select:focus-visible,
   border-radius: 999px;
   background: var(--bg-input);
   border: 1px solid var(--border);
+  white-space: nowrap;
 }
-.pill.ally { color: #66b2ff; border-color: rgba(88,166,255,0.35); }
-.pill.horde { color: #ff7b72; border-color: rgba(248,81,73,0.35); }
-.pill.wm-on { color: var(--green); border-color: rgba(63,185,80,0.35); }
 
 .stat-grid {
   display: grid;
@@ -546,6 +558,7 @@ select:focus-visible,
 /* Subtabs */
 .subnav {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   border-bottom: 1px solid var(--border);
   padding-bottom: 8px;
@@ -554,11 +567,12 @@ select:focus-visible,
   background: var(--bg-panel);
   color: var(--muted);
   border: 1px solid var(--border);
-  padding: 7px 14px;
+  padding: 7px 13px;
   border-radius: 8px;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 .subtab:hover { color: var(--text); }
 .subtab.active {
@@ -599,9 +613,14 @@ select:focus-visible,
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 6px;
   font-weight: 700;
   font-size: 13px;
+}
+.rep-sub > span:last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .reps-grid {
@@ -681,7 +700,7 @@ select:focus-visible,
 }
 
 .panel-title { font-size: 15px; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
-.panel-header-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.panel-header-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 
 .gold-list, .items-list {
   flex: 1;
@@ -1182,16 +1201,107 @@ select:focus-visible,
 .toast.toast-ok { border-color: rgba(63, 185, 80, 0.75); }
 .toast.toast-err { border-color: rgba(248, 81, 73, 0.75); }
 
+/* Armory Equipment & Mythic+ & Market Valuation */
+.gear-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(290px, 1fr));
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+.gear-slot-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--q-color, var(--border));
+  border-radius: 10px;
+  padding: 8px 11px;
+  min-width: 0;
+}
+
+.gear-icon-wrap {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 2px solid var(--q-color, var(--border));
+  background: var(--bg-input);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.gear-icon-wrap img { width: 100%; height: 100%; object-fit: cover; }
+
+.gear-slot-main { flex: 1; min-width: 0; }
+.gear-slot-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.gear-slot-lbl { font-size: 10.5px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.gear-ilvl-pill { font-size: 11.5px; font-weight: 800; color: var(--gold); }
+.gear-item-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gear-extras { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; font-size: 11px; }
+.gear-enchant { color: var(--green); }
+.gear-gem { color: var(--cyan); }
+.gear-set { color: #f2cc60; }
+
+.mplus-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+}
+
+.mplus-runs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.market-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(120px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.market-kpi {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.market-kpi span { font-size: 11px; color: var(--muted); }
+.market-kpi strong { font-size: 13.5px; }
+
 @media (max-width: 1180px) {
-  .kpi-strip { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
+  .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .art-tints-strip { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
   .art-modal-body { grid-template-columns: 1fr; }
   .art-modal-stage { height: 380px; }
+  .gear-grid { grid-template-columns: repeat(2, minmax(250px, 1fr)); }
 }
 
 @media (max-width: 980px) {
   .banks-layout { grid-template-columns: 1fr; overflow-y: auto; }
   .goals-grid { grid-template-columns: 1fr; }
+  .gear-grid { grid-template-columns: 1fr; }
   .hero-card { flex-direction: column; }
   .hero-stage { width: 100%; height: 300px; }
 }

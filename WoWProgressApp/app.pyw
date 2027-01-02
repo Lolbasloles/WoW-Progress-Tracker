@@ -16,7 +16,7 @@ import urllib.request
 from urllib.parse import parse_qs, quote, urlparse
 import webbrowser
 
-from blizzard_api import APP_DATA_DIR, CharacterMediaClient, MediaResult, load_config, save_config
+from blizzard_api import APP_DATA_DIR, CharacterMediaClient, MediaResult, load_config, save_config, slugify_realm
 from lua_parser import LuaParseError, find_saved_variables_files, parse_wow_saved_variables
 
 try:
@@ -63,6 +63,7 @@ class AppState:
 
     def __init__(self) -> None:
         self.lock = threading.RLock()
+        self._market_refresh_lock = threading.Lock()
         self.config: dict[str, str] = load_config()
         self.media_client = CharacterMediaClient(self.config)
         self.db: dict[str, Any] = {"account": {}, "characters": {}}
@@ -324,10 +325,83 @@ class AppState:
             "avatar_url": f"/api/image-file?{qs}&kind=avatar" if res.avatar_path else "",
         }
 
+    def _collect_bank_item_ids(self) -> set[str]:
+        ids: set[str] = set()
+
+        def _add_items(raw_items: Any) -> None:
+            iterable = raw_items.values() if isinstance(raw_items, dict) else (raw_items if isinstance(raw_items, list) else ())
+            for it in iterable:
+                if isinstance(it, dict) and it.get("itemID") is not None:
+                    try:
+                        ids.add(str(int(it["itemID"])))
+                    except (TypeError, ValueError):
+                        pass
+
+        acc = self.db.get("account") or {}
+        _add_items((acc.get("warbandBank") or {}).get("items"))
+        for cdata in (self.db.get("characters") or {}).values():
+            _add_items(((cdata or {}).get("bank") or {}).get("items"))
+        return ids
+
+    def _collect_realm_names(self) -> list[str]:
+        realms: set[str] = set()
+        for cdata in (self.db.get("characters") or {}).values():
+            r = ((cdata or {}).get("basic") or {}).get("realm")
+            if r:
+                realms.add(str(r))
+        return sorted(realms)
+
+    def build_market_payload(self, market_override: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+        with self.lock:
+            market = market_override or self.media_client.get_cached_market()
+            comm = market.get("commodities") or {}
+            realm_map = market.get("realmMap") or {}
+            realm_prices = market.get("realmPrices") or {}
+            item_ids = self._collect_bank_item_ids()
+
+            prices: dict[str, dict[str, Any]] = {}
+            for iid in item_ids:
+                if iid in comm:
+                    try:
+                        prices[iid] = {"unitGold": round(int(comm[iid]) / 10000, 2), "source": "AH Región"}
+                    except (TypeError, ValueError):
+                        pass
+                    continue
+                best_realm_copper: Optional[int] = None
+                for cr_dict in realm_prices.values():
+                    if isinstance(cr_dict, dict) and iid in cr_dict:
+                        try:
+                            val = int(cr_dict[iid])
+                        except (TypeError, ValueError):
+                            continue
+                        if best_realm_copper is None or val < best_realm_copper:
+                            best_realm_copper = val
+                if best_realm_copper is not None:
+                    prices[iid] = {"unitGold": round(best_realm_copper / 10000, 2), "source": "AH Reino"}
+
+            try:
+                tok_gold = int(market.get("tokenGold") or 0)
+            except (TypeError, ValueError):
+                tok_gold = 0
+
+            out = {
+                "has_blizzard_credentials": self.media_client.has_blizzard_credentials(),
+                "tokenGold": tok_gold,
+                "tokenUpdatedAt": market.get("tokenUpdatedAt") or "",
+                "ahUpdatedAt": market.get("ahUpdatedAt") or "",
+                "commoditiesCount": len(comm),
+                "realmsTracked": len(realm_map),
+                "prices": prices,
+            }
+            if market_override and market_override.get("error"):
+                out["error"] = str(market_override["error"])
+            return out
+
     def build_payload(self) -> dict[str, Any]:
         with self.lock:
             chars = self.db.get("characters") or {}
             media_summary: dict[str, Any] = {}
+            armory_summary: dict[str, Any] = {}
             for char_key, cdata in chars.items():
                 basic = (cdata or {}).get("basic") or {}
                 realm = basic.get("realm") or ""
@@ -337,6 +411,24 @@ class AppState:
                 res = self.media_client.get_cached_media(realm, name)
                 if res.render_path or res.avatar_path:
                     media_summary[char_key] = self._media_urls(realm, name, res)
+                arm = self.media_client.get_cached_armory(realm, name)
+                if arm and not arm.get("error"):
+                    prof = arm.get("profile") or {}
+                    mp = arm.get("mythicPlus") or {}
+                    try:
+                        armory_summary[char_key] = {
+                            "level": int(prof.get("level") or 0),
+                            "ilvlAvg": int(prof.get("ilvlAvg") or 0),
+                            "ilvlEquipped": int(prof.get("ilvlEquipped") or 0),
+                            "activeSpec": prof.get("activeSpec") or "",
+                            "guild": prof.get("guild") or "",
+                            "lastLogin": prof.get("lastLogin") or "",
+                            "mplusRating": float(mp.get("rating") or 0),
+                            "mplusColor": mp.get("color") or "",
+                            "fetchedAt": arm.get("fetchedAt") or "",
+                        }
+                    except (TypeError, ValueError):
+                        pass
 
             safe_cfg = {
                 "region": self.config.get("region", "eu"),
@@ -352,7 +444,30 @@ class AppState:
                 "db": self.db,
                 "config": safe_cfg,
                 "media_summary": media_summary,
+                "armory_summary": armory_summary,
+                "market": self.build_market_payload(),
             }
+
+    def get_armory_data(self, realm: str, name: str, force_refresh: bool) -> dict[str, Any]:
+        return self.media_client.fetch_armory(realm, name, force_refresh=force_refresh)
+
+    def refresh_market(self, kind: str) -> dict[str, Any]:
+        with self._market_refresh_lock:
+            with self.lock:
+                realms = self._collect_realm_names()
+            err = ""
+            if kind in ("token", "all"):
+                res_t = self.media_client.fetch_wow_token(force=True)
+                if res_t.get("error"):
+                    err = str(res_t["error"])
+            if kind in ("ah", "all"):
+                res_a = self.media_client.fetch_ah_prices(realm_names=realms, force=True)
+                if res_a.get("error"):
+                    err = str(res_a["error"])
+            payload = self.build_market_payload()
+            if err:
+                payload["error"] = err
+            return payload
 
     def get_media_info(self, realm: str, name: str, force_refresh: bool) -> dict[str, Any]:
         with self.lock:
@@ -396,15 +511,26 @@ class AppState:
         def worker() -> None:
             ok_count = 0
             try:
+                has_blizz = self.media_client.has_blizzard_credentials()
+                if has_blizz:
+                    try:
+                        self.media_client.fetch_wow_token(force=False)
+                    except Exception:
+                        pass
                 for idx, (char_key, basic) in enumerate(chars, start=1):
                     with self.lock:
                         self.fetch_all_state["current"] = char_key
                     realm = basic.get("realm") or ""
                     name = basic.get("name") or ""
                     if realm and name:
-                        res = self.media_client.fetch_media(realm, name, force_refresh=False)
-                        if res.render_path or res.avatar_path:
-                            ok_count += 1
+                        try:
+                            res = self.media_client.fetch_media(realm, name, force_refresh=False)
+                            if has_blizz:
+                                self.media_client.fetch_armory(realm, name, force_refresh=False)
+                            if res.render_path or res.avatar_path:
+                                ok_count += 1
+                        except Exception:
+                            pass
                     with self.lock:
                         self.fetch_all_state["done"] = idx
                         self.fetch_all_state["ok"] = ok_count
@@ -439,12 +565,15 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
             body: bytes,
             cache_control: str = "no-store, no-cache, must-revalidate",
         ) -> None:
-            self.send_response(status)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", cache_control)
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", cache_control)
+                self.end_headers()
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError, OSError):
+                pass
 
         def _send_json(self, status: int, payload: Any) -> None:
             raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -480,6 +609,12 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
             self._send_bytes(HTTPStatus.OK, ctype, target.read_bytes())
 
         def do_GET(self) -> None:  # noqa: N802
+            try:
+                self._handle_get()
+            except Exception as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Error interno: {exc}"})
+
+        def _handle_get(self) -> None:
             parsed = urlparse(self.path)
             path = parsed.path
             qs = parse_qs(parsed.query)
@@ -513,11 +648,39 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
                 realm = (qs.get("realm") or [""])[0]
                 name = (qs.get("name") or [""])[0]
                 refresh = (qs.get("refresh") or ["0"])[0] == "1"
-                if not realm or not name:
-                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Faltan parámetros realm/name"})
+                if not slugify_realm(realm) or not name.strip():
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Faltan parámetros realm/name válidos"})
                     return
                 info = app_state.get_media_info(realm, name, refresh)
                 self._send_json(HTTPStatus.OK, info)
+                return
+            if path == "/api/armory":
+                realm = (qs.get("realm") or [""])[0]
+                name = (qs.get("name") or [""])[0]
+                refresh = (qs.get("refresh") or ["0"])[0] == "1"
+                if not slugify_realm(realm) or not name.strip():
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Faltan parámetros realm/name válidos"})
+                    return
+                self._send_json(HTTPStatus.OK, app_state.get_armory_data(realm, name, refresh))
+                return
+            if path == "/api/item-icon":
+                try:
+                    media_id = int((qs.get("id") or ["0"])[0])
+                except ValueError:
+                    media_id = 0
+                raw = app_state.media_client.get_item_icon_bytes(media_id)
+                if not raw:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Icono no disponible"})
+                    return
+                self._send_bytes(
+                    HTTPStatus.OK,
+                    _detect_image_mime(raw),
+                    raw,
+                    cache_control="public, max-age=31536000, immutable",
+                )
+                return
+            if path == "/api/market":
+                self._send_json(HTTPStatus.OK, app_state.build_market_payload())
                 return
             if path == "/api/image-file":
                 realm = (qs.get("realm") or [""])[0]
@@ -548,6 +711,16 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Ruta desconocida: {path}"})
 
         def do_POST(self) -> None:  # noqa: N802
+            origin = self.headers.get("Origin")
+            if origin and not origin.startswith(("http://127.0.0.1:", "http://localhost:")):
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "Origen no permitido"})
+                return
+            try:
+                self._handle_post()
+            except Exception as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Error interno: {exc}"})
+
+        def _handle_post(self) -> None:
             parsed = urlparse(self.path)
             path = parsed.path
 
@@ -560,6 +733,16 @@ def make_handler(app_state: AppState) -> type[BaseHTTPRequestHandler]:
             if path == "/api/fetch-all":
                 started = app_state.start_fetch_all()
                 self._send_json(HTTPStatus.OK, {"started": started})
+                return
+
+            if path == "/api/market/refresh":
+                body = self._read_json_body()
+                kind = str(body.get("kind") or "all")
+                if kind not in ("token", "ah", "all"):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Tipo de mercado no válido"})
+                    return
+                res = app_state.refresh_market(kind)
+                self._send_json(HTTPStatus.OK, res)
                 return
 
             if path == "/api/autodetect":

@@ -66,6 +66,11 @@ const state = {
   detectedFiles: [],
   mediaSummary: {},
   mediaCache: {},
+  armorySummary: {},
+  armoryCache: {},
+  market: { has_blizzard_credentials: false, tokenGold: 0, tokenUpdatedAt: "", ahUpdatedAt: "", prices: {} },
+  armorySyncingKeys: new Set(),
+  tokenRefreshing: false,
   selectedKey: null,
   factionFilter: "all",
   searchQuery: "",
@@ -74,6 +79,7 @@ const state = {
   personalBankQuery: "",
   globalBankQuery: "",
   globalBankOwner: "all",
+  globalBankSort: "ah_total",
   viewMode: "render", // "render" | "avatar"
   syncPollTimer: null,
   artifactsData: null,
@@ -100,6 +106,9 @@ function esc(value) {
 
 function fmtGold(amount) {
   const num = Number(amount) || 0;
+  if (num > 0 && num < 1) {
+    return `${num.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} g`;
+  }
   return `${Math.round(num).toLocaleString("es-ES")} g`;
 }
 
@@ -216,6 +225,8 @@ function applyServerPayload(data) {
   state.config = data.config || {};
   state.detectedFiles = toList(data.detected_files);
   state.mediaSummary = data.media_summary || {};
+  state.armorySummary = data.armory_summary || {};
+  state.market = data.market || state.market;
   for (const [k, info] of Object.entries(state.mediaSummary)) {
     state.mediaCache[k] = info;
   }
@@ -297,6 +308,35 @@ function renderKpis() {
   $("kpiAch").textContent = fmtInt(acc.completedAchievementsCount || 0);
   $("kpiMentors").textContent = `${Math.min(lv80Count, 5)}/5 · ${Math.min(lv90Count, 5)}/5`;
   $("kpiBadges").textContent = fmtInt(totalBadges);
+
+  const tokenGold = Number(state.market?.tokenGold || 0);
+  if (tokenGold > 0) {
+    $("kpiToken").textContent = fmtGold(tokenGold);
+    const ratio = totalGold / tokenGold;
+    $("kpiTokenSub").textContent = ratio >= 1 ? `${ratio.toFixed(2)} Fichas cubiertas` : `${Math.round(ratio * 100)}% de 1 Ficha`;
+  } else {
+    $("kpiToken").textContent = state.market?.has_blizzard_credentials ? "Click ↻" : "Sin API";
+    $("kpiTokenSub").textContent = state.market?.has_blizzard_credentials ? "Cargar precio EU" : "Configurar API";
+  }
+}
+
+function getEffectiveCharStats(charKey, b) {
+  const arm = state.armorySummary?.[charKey];
+  const luaLvl = Number(b.level || 0);
+  const armLvl = Number(arm?.level || 0);
+  const luaIlvl = Number(b.ilvlAvg || 0);
+  const armIlvl = Number(arm?.ilvlAvg || 0);
+  const useApiIlvl = Boolean(arm && armIlvl > 0 && (luaIlvl === 0 || armLvl > luaLvl || armIlvl > luaIlvl));
+  return {
+    level: Math.max(luaLvl, armLvl),
+    ilvlAvg: useApiIlvl ? armIlvl : luaIlvl,
+    ilvlEquipped: useApiIlvl ? Number(arm?.ilvlEquipped || 0) : Number(b.ilvlEquipped || 0),
+    activeSpec: arm?.activeSpec || "",
+    guild: arm?.guild || "",
+    mplusRating: Number(arm?.mplusRating || 0),
+    mplusColor: arm?.mplusColor || "",
+    fromApi: useApiIlvl,
+  };
 }
 
 function getFilteredSortedChars() {
@@ -315,11 +355,13 @@ function getFilteredSortedChars() {
   entries.sort(([kA, a], [kB, b]) => {
     const ba = a.basic || {};
     const bb = b.basic || {};
+    const ea = getEffectiveCharStats(kA, ba);
+    const eb = getEffectiveCharStats(kB, bb);
     if (state.sortBy === "gold") {
-      return (Number(bb.gold || 0) - Number(ba.gold || 0)) || (Number(bb.level || 0) - Number(ba.level || 0));
+      return (Number(bb.gold || 0) - Number(ba.gold || 0)) || (eb.level - ea.level);
     }
     if (state.sortBy === "ilvl") {
-      return (Number(bb.ilvlAvg || 0) - Number(ba.ilvlAvg || 0)) || (Number(bb.level || 0) - Number(ba.level || 0));
+      return (eb.ilvlAvg - ea.ilvlAvg) || (eb.level - ea.level);
     }
     if (state.sortBy === "name") {
       return kA.localeCompare(kB, "es");
@@ -327,14 +369,14 @@ function getFilteredSortedChars() {
     if (state.sortBy === "realm") {
       return (
         String(ba.realm || "").localeCompare(String(bb.realm || ""), "es") ||
-        (Number(bb.level || 0) - Number(ba.level || 0)) ||
+        (eb.level - ea.level) ||
         kA.localeCompare(kB, "es")
       );
     }
     // default: level desc, ilvl desc, gold desc
     return (
-      (Number(bb.level || 0) - Number(ba.level || 0)) ||
-      (Number(bb.ilvlAvg || 0) - Number(ba.ilvlAvg || 0)) ||
+      (eb.level - ea.level) ||
+      (eb.ilvlAvg - ea.ilvlAvg) ||
       (Number(bb.gold || 0) - Number(ba.gold || 0)) ||
       kA.localeCompare(kB, "es")
     );
@@ -355,10 +397,11 @@ function renderCharList() {
   const html = entries
     .map(([key, cdata]) => {
       const b = cdata.basic || {};
+      const eff = getEffectiveCharStats(key, b);
       const clsColor = CLASS_COLORS[b.classFile] || "#8b95a5";
       const isActive = key === state.selectedKey ? "active" : "";
-      const ilvl = Number(b.ilvlAvg || 0);
-      const lvl = Number(b.level || 0);
+      const ilvl = eff.ilvlAvg;
+      const lvl = eff.level;
       const media = state.mediaCache[key];
       const thumbSrc = media?.has_avatar
         ? media.avatar_url
@@ -380,10 +423,10 @@ function renderCharList() {
           <div class="char-item-main">
             <div class="char-item-top">
               <span class="char-item-name" style="color:${clsColor}">${esc(b.name || key)}</span>
-              <span class="char-item-ilvl">${ilvl > 0 ? `${ilvl} ilvl` : "—"}</span>
+              <span class="char-item-ilvl">${ilvl > 0 ? `${ilvl} ilvl` : "—"}${eff.mplusRating > 0 ? ` · ${Math.round(eff.mplusRating)}` : ""}</span>
             </div>
             <div class="char-item-bot">
-              <span>${esc(b.realm || "")} · ${esc(b.class || "")}</span>
+              <span>${esc(b.realm || "")} · ${esc(eff.activeSpec || b.class || "")}</span>
               <span class="gold-text">${fmtGold(b.gold || 0)}</span>
             </div>
           </div>
@@ -399,29 +442,54 @@ function renderCharList() {
 }
 
 function clearHeroPanel() {
+  state.selectedKey = null;
   $("heroName").textContent = "Sin personaje";
   $("heroSub").textContent = "Carga un archivo WoWProgressTracker.lua en Configuración";
+  $("pillSpec").classList.add("hidden");
+  $("pillMplus").classList.add("hidden");
+  $("pillFaction").textContent = "—";
+  $("pillWarMode").textContent = "—";
+  $("mediaSourcePill").textContent = "—";
   $("statIlvl").textContent = "—";
   $("statGold").textContent = "—";
   $("statZone").textContent = "—";
+  $("statZone").title = "";
   $("statQuests").textContent = "—";
+  $("xpLabel").textContent = "Experiencia";
   $("xpText").textContent = "—";
   $("xpBar").style.width = "0%";
   $("statUpdated").textContent = "Último escaneo: —";
   $("heroRenderImg").classList.add("hidden");
   $("heroPlaceholder").classList.remove("hidden");
+  $("heroAvatarImg").classList.add("hidden");
+  $("heroAvatarInitials").classList.remove("hidden");
+  $("sub-gear").innerHTML = "";
+  $("sub-profs").innerHTML = "";
+  $("repsContainer").innerHTML = "";
+  $("sub-quests").innerHTML = "";
+  $("sub-bank").innerHTML = "";
+}
+
+function updateArmorySyncButton(charKey) {
+  const btn = $("btnSyncCharArmory");
+  if (!btn) return;
+  const syncing = Boolean(charKey && state.armorySyncingKeys.has(charKey));
+  btn.disabled = syncing || !charKey;
+  btn.textContent = syncing ? "↻ ..." : "↻ Armory";
 }
 
 function selectCharacter(charKey) {
+  const cdata = (state.db.characters || {})[charKey];
+  if (!cdata) return;
+
   state.selectedKey = charKey;
+  updateArmorySyncButton(charKey);
   document.querySelectorAll(".char-item").forEach((el) => {
     el.classList.toggle("active", el.dataset.key === charKey);
   });
 
-  const cdata = (state.db.characters || {})[charKey];
-  if (!cdata) return;
-
   const b = cdata.basic || {};
+  const eff = getEffectiveCharStats(charKey, b);
   const clsColor = CLASS_COLORS[b.classFile] || "#58a6ff";
   const clsGlow = hexToRgba(clsColor, 0.28);
 
@@ -436,7 +504,27 @@ function selectCharacter(charKey) {
   $("heroName").style.color = clsColor;
 
   const factionLbl = getFactionLabel(b.faction);
-  $("heroSub").textContent = `Nivel ${b.level || 0} · ${b.race || ""} · ${b.class || ""}`;
+  $("heroSub").textContent = `Nivel ${eff.level} · ${b.race || ""} · ${b.class || ""}${eff.guild ? ` · <${eff.guild}>` : ""}`;
+
+  const pillSpec = $("pillSpec");
+  if (eff.activeSpec) {
+    pillSpec.textContent = eff.activeSpec;
+    pillSpec.style.color = clsColor;
+    pillSpec.style.borderColor = hexToRgba(clsColor, 0.45);
+    pillSpec.classList.remove("hidden");
+  } else {
+    pillSpec.classList.add("hidden");
+  }
+
+  const pillMp = $("pillMplus");
+  if (eff.mplusRating > 0) {
+    pillMp.textContent = `M+ ${Math.round(eff.mplusRating)}`;
+    pillMp.style.color = eff.mplusColor || "#79c0ff";
+    pillMp.style.borderColor = "rgba(88,166,255,0.45)";
+    pillMp.classList.remove("hidden");
+  } else {
+    pillMp.classList.add("hidden");
+  }
 
   const pillFaction = $("pillFaction");
   pillFaction.textContent = factionLbl;
@@ -449,14 +537,16 @@ function selectCharacter(charKey) {
   pillWarMode.style.color = wm ? "#f0b90b" : "#8b95a5";
   pillWarMode.style.borderColor = wm ? "rgba(240,185,11,0.45)" : "var(--border)";
 
-  const ilvlAvg = Number(b.ilvlAvg || 0);
-  const ilvlEq = Number(b.ilvlEquipped || 0);
-  $("statIlvl").textContent = ilvlAvg > 0 ? `${ilvlAvg} (eq. ${ilvlEq})` : "—";
+  const ilvlAvg = eff.ilvlAvg;
+  const ilvlEq = eff.ilvlEquipped;
+  const eqSuffix = ilvlEq > 0 ? ` (eq. ${ilvlEq})` : "";
+  $("statIlvl").textContent = ilvlAvg > 0 ? `${ilvlAvg}${eqSuffix}${eff.fromApi ? " · API" : ""}` : "—";
   $("statGold").textContent = fmtGold(b.gold || 0);
 
   const zone = b.zone || "—";
   const subZone = b.subZone ? ` · ${b.subZone}` : "";
   $("statZone").textContent = `${zone}${subZone}`;
+  $("statZone").title = `${zone}${subZone}`;
 
   const quests = cdata.quests || {};
   $("statQuests").textContent = fmtInt(quests.completedCount || 0);
@@ -464,7 +554,7 @@ function selectCharacter(charKey) {
   const xp = Number(b.xp || 0);
   const xpMax = Number(b.xpMax || 0);
   const rested = Number(b.restedXP || 0);
-  const lvl = Number(b.level || 0);
+  const lvl = eff.level;
   if (xpMax > 0) {
     const pct = Math.max(0, Math.min(100, Math.round((xp / xpMax) * 100)));
     $("xpLabel").textContent = `Experiencia (${pct}%)`;
@@ -476,20 +566,26 @@ function selectCharacter(charKey) {
     $("xpBar").style.width = lvl >= 90 ? "100%" : "0%";
   }
 
-  $("statUpdated").textContent = `Último escaneo en juego: ${b.lastUpdated || "—"}`;
+  $("statUpdated").textContent = `Escaneo addon: ${b.lastUpdated || "—"}${state.armorySummary?.[charKey]?.fetchedAt ? ` · Armory API: ${state.armorySummary[charKey].fetchedAt}` : ""}`;
   $("placeholderCrest").textContent = getInitials(b.name || charKey);
 
   // Render hero avatar fallback immediately while media loads
   renderHeroAvatar(charKey, b.name || charKey, clsColor);
 
   // Render detail subtabs
+  renderSubGear(charKey, state.armoryCache[charKey] || null);
   renderSubProfs(cdata);
   renderSubReps(cdata);
-  renderSubQuests(cdata);
+  renderSubQuests(cdata, state.armoryCache[charKey] || null);
   renderSubBank(cdata);
 
-  // Fetch / show full-body Armory render
+  // Fetch / show full-body Armory render & Armory profile/gear/M+
   loadCharacterMedia(charKey, b.realm || "", b.name || "", clsColor, false);
+  if (b.realm && b.name) {
+    loadCharacterArmory(charKey, b.realm, b.name, false);
+  } else {
+    renderSubGear(charKey, { error: "Faltan reino o nombre del personaje." });
+  }
 }
 
 function renderHeroAvatar(charKey, name, clsColor) {
@@ -761,7 +857,184 @@ function renderSubReps(cdata) {
     .join("");
 }
 
-function renderSubQuests(cdata) {
+function getAhPriceInfo(itemId) {
+  const prices = state.market?.prices || {};
+  return prices[String(itemId || "")] || null;
+}
+
+async function loadCharacterArmory(charKey, realm, name, forceRefresh) {
+  if (!realm || !name) {
+    renderSubGear(charKey, { error: "Faltan reino o nombre del personaje." });
+    return;
+  }
+  const cached = state.armoryCache[charKey];
+  if (!forceRefresh && cached && !cached.error) {
+    renderSubGear(charKey, cached);
+    renderSubQuests((state.db.characters || {})[charKey] || {}, cached);
+    return;
+  }
+
+  if (forceRefresh) {
+    state.armorySyncingKeys.add(charKey);
+    updateArmorySyncButton(state.selectedKey);
+  }
+
+  try {
+    const qs = new URLSearchParams({ realm, name, refresh: forceRefresh ? "1" : "0" });
+    const data = await apiJson(`/api/armory?${qs.toString()}`);
+    state.armoryCache[charKey] = data;
+
+    if (!data.error && data.profile) {
+      state.armorySummary[charKey] = {
+        level: Number(data.profile.level || 0),
+        ilvlAvg: Number(data.profile.ilvlAvg || 0),
+        ilvlEquipped: Number(data.profile.ilvlEquipped || 0),
+        activeSpec: data.profile.activeSpec || "",
+        guild: data.profile.guild || "",
+        lastLogin: data.profile.lastLogin || "",
+        mplusRating: Number(data.mythicPlus?.rating || 0),
+        mplusColor: data.mythicPlus?.color || "",
+        fetchedAt: data.fetchedAt || "",
+      };
+    }
+
+    if (state.selectedKey !== charKey) {
+      renderCharList();
+      return;
+    }
+
+    renderCharList();
+    // Refresh Hero summary pills if API returned live data
+    const cdata = (state.db.characters || {})[charKey] || {};
+    const b = cdata.basic || {};
+    const eff = getEffectiveCharStats(charKey, b);
+    const clsColor = CLASS_COLORS[b.classFile] || "#58a6ff";
+    if (eff.activeSpec) {
+      $("pillSpec").textContent = eff.activeSpec;
+      $("pillSpec").style.color = clsColor;
+      $("pillSpec").style.borderColor = hexToRgba(clsColor, 0.45);
+      $("pillSpec").classList.remove("hidden");
+    } else {
+      $("pillSpec").classList.add("hidden");
+    }
+    if (eff.mplusRating > 0) {
+      $("pillMplus").textContent = `M+ ${Math.round(eff.mplusRating)}`;
+      $("pillMplus").style.color = eff.mplusColor || "#79c0ff";
+      $("pillMplus").classList.remove("hidden");
+    } else {
+      $("pillMplus").classList.add("hidden");
+    }
+    if (eff.ilvlAvg > 0) {
+      const eqSuf = eff.ilvlEquipped > 0 ? ` (eq. ${eff.ilvlEquipped})` : "";
+      $("statIlvl").textContent = `${eff.ilvlAvg}${eqSuf}${eff.fromApi ? " · API" : ""}`;
+    }
+    $("heroSub").textContent = `Nivel ${eff.level} · ${b.race || ""} · ${b.class || ""}${eff.guild ? ` · <${eff.guild}>` : ""}`;
+    $("statUpdated").textContent = `Escaneo addon: ${b.lastUpdated || "—"}${data.fetchedAt ? ` · Armory API: ${data.fetchedAt}` : ""}`;
+
+    renderSubGear(charKey, data);
+    renderSubQuests(cdata, data);
+    if (forceRefresh && !data.error) {
+      showToast(`Armory actualizado para ${charKey}`, 3000, "ok");
+    } else if (forceRefresh && data.error) {
+      showToast(data.error, 4500, "err");
+    }
+  } catch (err) {
+    if (state.selectedKey === charKey) {
+      renderSubGear(charKey, { error: err.message });
+    }
+  } finally {
+    state.armorySyncingKeys.delete(charKey);
+    updateArmorySyncButton(state.selectedKey);
+  }
+}
+
+function renderSubGear(charKey, armory) {
+  const container = $("sub-gear");
+  if (!armory) {
+    container.innerHTML = `<div class="info-card muted">Cargando equipo oficial de Battle.net para ${esc(charKey)}...</div>`;
+    return;
+  }
+  if (armory.error) {
+    container.innerHTML = `
+      <div class="info-card">
+        <div class="info-card-head">
+          <span>Equipo (Armory API)</span>
+          <span class="tag warn">No disponible</span>
+        </div>
+        <div class="muted">${esc(armory.error)}</div>
+      </div>`;
+    return;
+  }
+
+  const eq = toList(armory.equipment);
+  if (eq.length === 0) {
+    container.innerHTML = `<div class="info-card muted">No hay piezas equipadas registradas en la API de Blizzard para este personaje.</div>`;
+    return;
+  }
+
+  const prof = armory.profile || {};
+  const setsCount = {};
+  for (const it of eq) {
+    if (it.setName) setsCount[it.setName] = (setsCount[it.setName] || 0) + 1;
+  }
+  const setPills = Object.entries(setsCount)
+    .map(([sname, cnt]) => `<span class="tag ok">${esc(sname)} (${cnt})</span>`)
+    .join(" ");
+
+  const leftSlots = new Set(["HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET"]);
+  const orderedLeft = eq.filter((i) => leftSlots.has(i.slotType));
+  const orderedRight = eq.filter((i) => !leftSlots.has(i.slotType));
+  const sorted = [...orderedLeft, ...orderedRight];
+
+  const cardsHtml = sorted
+    .map((it) => {
+      const qColor = QUALITY_COLORS[Number(it.quality ?? 1)] || "#ffffff";
+      const enchants = toList(it.enchantments);
+      const sockets = toList(it.sockets);
+      const iconUrl = it.mediaId > 0 ? `/api/item-icon?id=${encodeURIComponent(it.mediaId)}` : "";
+      return `
+        <div class="gear-slot-card" style="--q-color:${qColor}">
+          <div class="gear-icon-wrap" style="--q-color:${qColor}">
+            ${
+              iconUrl
+                ? `<img src="${esc(iconUrl)}" decoding="async" alt="${esc(it.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><span style="display:none">?</span>`
+                : `<span>?</span>`
+            }
+          </div>
+          <div class="gear-slot-main">
+            <div class="gear-slot-top">
+              <span class="gear-slot-lbl">${esc(it.slotName || it.slotType || "")}</span>
+              <span class="gear-ilvl-pill">${it.ilvl > 0 ? `ilvl ${it.ilvl}` : "—"}</span>
+            </div>
+            <div class="gear-item-name" style="color:${qColor}" title="${esc(it.name)}">${esc(it.name || "Objeto")}</div>
+            ${
+              enchants.length > 0 || sockets.length > 0 || it.setName
+                ? `<div class="gear-extras">
+                    ${enchants.map((e) => `<span class="gear-enchant">✦ ${esc(e)}</span>`).join("")}
+                    ${sockets.map((s) => `<span class="gear-gem">◆ ${esc(s)}</span>`).join("")}
+                    ${it.setName ? `<span class="gear-set">★ ${esc(it.setName)}</span>` : ""}
+                  </div>`
+                : ""
+            }
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  container.innerHTML = `
+    <div class="subpanel-toolbar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div>
+        <span class="section-title" style="margin:0;">Equipo equipado (${eq.length} ranuras)</span>
+        <span class="muted" style="margin-left:8px;">ilvl medio ${prof.ilvlAvg || "—"} (eq. ${prof.ilvlEquipped || "—"})${prof.lastLogin ? ` · Última conexión: ${esc(prof.lastLogin)}` : ""}</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">${setPills}</div>
+    </div>
+    <div class="gear-grid">${cardsHtml}</div>
+  `;
+}
+
+function renderSubQuests(cdata, armory) {
   const container = $("sub-quests");
   const quests = cdata.quests || {};
   const bop = quests.balanceOfPower || {};
@@ -774,7 +1047,43 @@ function renderSubQuests(cdata) {
   const insts = toList(cdata.savedInstances);
   const active = toList(quests.active);
 
-  let html = `
+  const mp = armory?.mythicPlus || null;
+  const mpRuns = toList(mp?.bestRuns);
+  let html = "";
+
+  if (mp) {
+    html += `
+      <div class="section-title">Míticas+ (${esc(mp.seasonLabel || "Temporada")})</div>
+      <div class="mplus-summary-bar">
+        <div>
+          <strong style="font-size:15px;color:${esc(mp.color || "#79c0ff")}">Puntuación M+: ${mp.rating > 0 ? Math.round(mp.rating) : "0"}</strong>
+          <div class="muted">${mpRuns.length > 0 ? `${mpRuns.length} mejores mazmorras registradas` : "Sin piedras angulares completadas en esta temporada"}</div>
+        </div>
+        <span class="tag ${mp.rating >= 2000 ? "ok" : ""}">${mp.rating >= 2000 ? "2000+ KSM" : mp.rating > 0 ? "En progreso" : "Sin rating"}</span>
+      </div>
+    `;
+    if (mpRuns.length > 0) {
+      html += `<div class="mplus-runs-grid">`;
+      for (const r of mpRuns) {
+        const timedCls = r.timed ? "ok" : "warn";
+        html += `
+          <div class="info-card">
+            <div class="info-card-head">
+              <span>${esc(r.dungeon || "Mazmorra")}</span>
+              <span class="tag ${timedCls}">+${r.level} ${r.timed ? "En tiempo" : "Fuera"}</span>
+            </div>
+            <div class="rep-sub">
+              <span>⏱ ${esc(r.duration || "—")} · ${esc(toList(r.affixes).join(", ") || "—")}</span>
+              <span class="blue-text">${Math.round(Number(r.score || 0))} pts</span>
+            </div>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    }
+  }
+
+  html += `
     <div class="section-title">Equilibrio de Poder (Balance of Power)</div>
     <div class="cards-grid">
       <div class="info-card">
@@ -846,6 +1155,45 @@ function renderSubQuests(cdata) {
   container.innerHTML = html;
 }
 
+function renderPersonalBankRows(items) {
+  const listEl = $("personalBankList");
+  if (!listEl) return;
+  const pq = state.personalBankQuery.trim().toLowerCase();
+  const sortedBank = [...items].sort((a, b) => (Number(b.quality ?? 1) - Number(a.quality ?? 1)) || (Number(b.count || 1) - Number(a.count || 1)));
+  const visibleBank = pq ? sortedBank.filter((it) => `${it.name || ""} ${it.itemID || ""}`.toLowerCase().includes(pq)) : sortedBank;
+
+  if (items.length === 0) {
+    listEl.innerHTML = `<div class="info-card muted">Abre tu banco en el juego con el addon activo para guardar los objetos de este personaje.</div>`;
+    return;
+  }
+  if (visibleBank.length === 0) {
+    listEl.innerHTML = `<div class="muted">Ningún objeto del banco personal coincide con "${esc(state.personalBankQuery)}".</div>`;
+    return;
+  }
+  listEl.innerHTML = visibleBank
+    .map((it) => {
+      const q = Number(it.quality ?? 1);
+      const qColor = QUALITY_COLORS[q] || "#ffffff";
+      const qName = QUALITY_NAMES[q] || String(q);
+      const ah = getAhPriceInfo(it.itemID);
+      const stackGold = ah ? ah.unitGold * Number(it.count || 1) : 0;
+      return `
+        <div class="row-card" style="--row-accent:${qColor}">
+          <div>
+            <strong style="color:${qColor}">${esc(it.name || "Objeto")}</strong>
+            <span class="muted" style="margin-left:8px;">ID ${esc(it.itemID || "—")}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            ${ah ? `<span class="tag ok" title="${esc(ah.source)} · ${fmtGold(ah.unitGold)}/u">${fmtGold(stackGold)}</span>` : ""}
+            <span class="tag" style="color:${qColor}">${esc(qName)}</span>
+            <span class="gold-text">x${fmtInt(it.count || 1)}</span>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
 function renderSubBank(cdata) {
   const container = $("sub-bank");
   const currs = [...toList(cdata.currencies)];
@@ -882,48 +1230,16 @@ function renderSubBank(cdata) {
       <div class="section-title" style="margin:0;">Banco personal (${items.length} objetos) · ${esc(bank.lastUpdated || "Sin escanear aún")}</div>
       ${items.length > 0 ? `<input type="text" id="personalBankSearch" class="input" style="max-width:260px;" value="${esc(state.personalBankQuery)}" placeholder="Filtrar banco personal..." />` : ""}
     </div>
-    <div class="table-list" id="personalBankList">
+    <div class="table-list" id="personalBankList"></div>
   `;
-  const pq = state.personalBankQuery.trim().toLowerCase();
-  const sortedBank = [...items].sort((a, b) => (Number(b.quality ?? 1) - Number(a.quality ?? 1)) || (Number(b.count || 1) - Number(a.count || 1)));
-  const visibleBank = pq ? sortedBank.filter((it) => `${it.name || ""} ${it.itemID || ""}`.toLowerCase().includes(pq)) : sortedBank;
-
-  if (items.length === 0) {
-    html += `<div class="info-card muted">Abre tu banco en el juego con el addon activo para guardar los objetos de este personaje.</div>`;
-  } else if (visibleBank.length === 0) {
-    html += `<div class="muted">Ningún objeto del banco personal coincide con "${esc(state.personalBankQuery)}".</div>`;
-  } else {
-    for (const it of visibleBank) {
-      const q = Number(it.quality ?? 1);
-      const qColor = QUALITY_COLORS[q] || "#ffffff";
-      const qName = QUALITY_NAMES[q] || String(q);
-      html += `
-        <div class="row-card" style="--row-accent:${qColor}">
-          <div>
-            <strong style="color:${qColor}">${esc(it.name || "Objeto")}</strong>
-            <span class="muted" style="margin-left:8px;">ID ${esc(it.itemID || "—")}</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;">
-            <span class="tag" style="color:${qColor}">${esc(qName)}</span>
-            <span class="gold-text">x${fmtInt(it.count || 1)}</span>
-          </div>
-        </div>
-      `;
-    }
-  }
-  html += `</div>`;
   container.innerHTML = html;
+  renderPersonalBankRows(items);
 
   const pbInput = $("personalBankSearch");
   if (pbInput) {
     pbInput.addEventListener("input", (e) => {
       state.personalBankQuery = e.target.value;
-      renderSubBank(cdata);
-      const next = $("personalBankSearch");
-      if (next) {
-        next.focus();
-        next.setSelectionRange(next.value.length, next.value.length);
-      }
+      renderPersonalBankRows(items);
     });
   }
 }
@@ -1019,23 +1335,114 @@ function renderGlobalBank() {
   const chars = state.db.characters || {};
   const q = state.globalBankQuery.trim().toLowerCase();
   const ownerFilter = state.globalBankOwner || "all";
+  const sortMode = state.globalBankSort || "ah_total";
 
   const items = [];
+  let totalBankAhGold = 0;
+  let pricedItemsCount = 0;
+
+  const pushItem = (it, ownerLabel, ownerKey) => {
+    if (!it) return;
+    const count = Number(it.count || 1);
+    const ah = getAhPriceInfo(it.itemID);
+    const ahUnit = ah ? Number(ah.unitGold || 0) : 0;
+    const ahTotal = ah ? ahUnit * count : 0;
+    if (ah) {
+      totalBankAhGold += ahTotal;
+      pricedItemsCount += 1;
+    }
+    items.push({ ...it, owner: ownerLabel, ownerKey, ahUnit, ahTotal, ahSource: ah?.source || "" });
+  };
+
   for (const it of toList(acc.warbandBank?.items)) {
-    if (it) items.push({ ...it, owner: "Banco Banda Guerrera", ownerKey: "warband" });
+    pushItem(it, "Banco Banda Guerrera", "warband");
   }
   for (const [key, cdata] of Object.entries(chars)) {
     for (const it of toList(cdata.bank?.items)) {
-      if (it) items.push({ ...it, owner: key, ownerKey: key });
+      pushItem(it, key, key);
     }
   }
 
-  items.sort((a, b) => (Number(b.count || 1) - Number(a.count || 1)) || (Number(b.quality ?? 1) - Number(a.quality ?? 1)));
+  // Update Market & Net Worth Strip
+  let liquidGold = Number(acc.warbandGold || 0);
+  for (const cdata of Object.values(chars)) {
+    liquidGold += Number((cdata.basic || {}).gold || 0);
+  }
+  const tokenGold = Number(state.market?.tokenGold || 0);
+  const netWorth = liquidGold + totalBankAhGold;
+  const ahUpdatedAt = state.market?.ahUpdatedAt || "";
+
+  $("ahMarketBadge").textContent = ahUpdatedAt ? `AH: ${ahUpdatedAt}` : "AH sin escanear";
+  $("ahMarketBadge").className = `tag ${ahUpdatedAt ? "ok" : "warn"}`;
+
+  $("banksNetWorthStrip").innerHTML = `
+    <div class="market-kpi">
+      <span>Oro líquido total</span>
+      <strong class="gold-text">${fmtGold(liquidGold)}</strong>
+    </div>
+    <div class="market-kpi">
+      <span>Valor estimado Bancos (${pricedItemsCount} con precio)</span>
+      <strong class="green-text">${ahUpdatedAt ? fmtGold(totalBankAhGold) : "Pulsa Actualizar AH"}</strong>
+    </div>
+    <div class="market-kpi">
+      <span>Patrimonio neto estimado</span>
+      <strong class="cyan-text">${fmtGold(netWorth)}${tokenGold > 0 ? ` (${(netWorth / tokenGold).toFixed(2)} Fichas)` : ""}</strong>
+    </div>
+  `;
+
+  items.sort((a, b) => {
+    if (sortMode === "ah_total") {
+      return (
+        (b.ahTotal - a.ahTotal) ||
+        (Number(b.count || 1) - Number(a.count || 1)) ||
+        (Number(b.quality ?? 1) - Number(a.quality ?? 1)) ||
+        String(a.name || "").localeCompare(String(b.name || ""), "es")
+      );
+    }
+    if (sortMode === "count") {
+      return (
+        (Number(b.count || 1) - Number(a.count || 1)) ||
+        (Number(b.quality ?? 1) - Number(a.quality ?? 1)) ||
+        String(a.name || "").localeCompare(String(b.name || ""), "es")
+      );
+    }
+    if (sortMode === "quality") {
+      return (
+        (Number(b.quality ?? 1) - Number(a.quality ?? 1)) ||
+        (b.ahTotal - a.ahTotal) ||
+        (Number(b.count || 1) - Number(a.count || 1)) ||
+        String(a.name || "").localeCompare(String(b.name || ""), "es")
+      );
+    }
+    return String(a.name || "").localeCompare(String(b.name || ""), "es");
+  });
+
   const filtered = items.filter((it) => {
     if (ownerFilter !== "all" && it.ownerKey !== ownerFilter) return false;
     if (q && !`${it.name || ""} ${it.owner} ${it.itemID || ""}`.toLowerCase().includes(q)) return false;
     return true;
   });
+
+  const filteredAhGold = filtered.reduce((sum, it) => sum + (it.ahTotal || 0), 0);
+  const filteredPriced = filtered.filter((it) => it.ahTotal > 0).length;
+  const ahScopeLbl = (ownerFilter !== "all" || q) ? "en filtro" : "en bancos";
+  const showAhGold = (ownerFilter !== "all" || q) ? filteredAhGold : totalBankAhGold;
+  const showPriced = (ownerFilter !== "all" || q) ? filteredPriced : pricedItemsCount;
+
+  $("banksNetWorthStrip").innerHTML = `
+    <div class="market-kpi">
+      <span>Oro líquido total</span>
+      <strong class="gold-text">${fmtGold(liquidGold)}</strong>
+    </div>
+    <div class="market-kpi">
+      <span>Valor estimado ${ahScopeLbl} (${showPriced} con precio)</span>
+      <strong class="green-text">${ahUpdatedAt ? fmtGold(showAhGold) : "Pulsa Actualizar AH"}</strong>
+    </div>
+    <div class="market-kpi">
+      <span>Patrimonio neto estimado</span>
+      <strong class="cyan-text">${fmtGold(liquidGold + showAhGold)}${tokenGold > 0 ? ` (${((liquidGold + showAhGold) / tokenGold).toFixed(2)} Fichas)` : ""}</strong>
+    </div>
+  `;
 
   $("globalBankCount").textContent =
     filtered.length > 400
@@ -1063,7 +1470,12 @@ function renderGlobalBank() {
             <strong style="color:${qColor}">${esc(it.name || "Objeto")}</strong>
             <span class="muted" style="margin-left:8px;">ID ${esc(it.itemID || "—")}</span>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            ${
+              it.ahTotal > 0
+                ? `<span class="tag ok" title="${esc(it.ahSource)} · ${fmtGold(it.ahUnit)}/u">${fmtGold(it.ahTotal)}</span>`
+                : ""
+            }
             <span class="pill">${esc(it.owner)}</span>
             <span class="gold-text">x${fmtInt(it.count || 1)}</span>
           </div>
@@ -1629,7 +2041,13 @@ function openArtifactModal(artId, cat, idx) {
 
   const img = $("artModalImg");
   img.classList.remove("zoomed");
-  img.src = tint.imageFile ? `/api/artifact-img?file=${encodeURIComponent(tint.imageFile)}` : "";
+  if (tint.imageFile) {
+    img.src = `/api/artifact-img?file=${encodeURIComponent(tint.imageFile)}`;
+    img.classList.remove("hidden");
+  } else {
+    img.removeAttribute("src");
+    img.classList.add("hidden");
+  }
   $("btnModalZoom").textContent = "🔍 Zoom 1.5×";
 
   const stCls = tint.status === "unlocked" ? "ok" : "warn";
@@ -1681,34 +2099,41 @@ function closeArtifactModal() {
 /* ---------------- Sync All & Settings Modal ---------------- */
 
 async function startFetchAllMedia() {
+  $("btnSyncAll").disabled = true;
   try {
     await apiJson("/api/fetch-all", { method: "POST" });
-    showToast("Descargando imágenes de tus personajes...");
-    $("btnSyncAll").disabled = true;
-    pollSyncStatus();
+    showToast("Sincronizando fotos y Armory de todos los personajes...");
+    pollSyncStatus(0);
   } catch (err) {
-    showToast(`Error iniciando descarga: ${err.message}`, 4500);
+    $("btnSyncAll").disabled = false;
+    showToast(`Error iniciando descarga: ${err.message}`, 4500, "err");
   }
 }
 
-function pollSyncStatus() {
-  if (state.syncPollTimer) clearInterval(state.syncPollTimer);
-  state.syncPollTimer = setInterval(async () => {
+function pollSyncStatus(errCount = 0) {
+  if (state.syncPollTimer) clearTimeout(state.syncPollTimer);
+  state.syncPollTimer = setTimeout(async () => {
     try {
       const st = await apiJson("/api/fetch-all-status");
-      setStatus(`Sincronizando imágenes (${st.done}/${st.total}): ${st.current || ""}`);
+      setStatus(`Sincronizando Fotos y Armory (${st.done}/${st.total}): ${st.current || ""}`);
       if (!st.running) {
-        clearInterval(state.syncPollTimer);
         state.syncPollTimer = null;
         $("btnSyncAll").disabled = false;
-        showToast(`Imágenes sincronizadas: ${st.ok} de ${st.total} personajes.`);
+        state.armoryCache = {};
+        showToast(`Sincronizados ${st.ok} de ${st.total} personajes (fotos y Armory).`, 3800, "ok");
         const fresh = await apiJson("/api/data");
         applyServerPayload(fresh);
+        return;
       }
+      pollSyncStatus(0);
     } catch (_) {
-      clearInterval(state.syncPollTimer);
-      state.syncPollTimer = null;
-      $("btnSyncAll").disabled = false;
+      if (errCount < 3) {
+        pollSyncStatus(errCount + 1);
+      } else {
+        state.syncPollTimer = null;
+        $("btnSyncAll").disabled = false;
+        setStatus("Error consultando estado de sincronización.");
+      }
     }
   }, 900);
 }
@@ -1797,6 +2222,74 @@ function bindEvents() {
   $("globalBankOwner").addEventListener("change", (e) => {
     state.globalBankOwner = e.target.value;
     renderGlobalBank();
+  });
+
+  $("globalBankSort").addEventListener("change", (e) => {
+    state.globalBankSort = e.target.value;
+    renderGlobalBank();
+  });
+
+  const refreshTokenAction = async () => {
+    if (state.tokenRefreshing) return;
+    state.tokenRefreshing = true;
+    $("kpiTokenSub").textContent = "Actualizando...";
+    try {
+      const m = await apiJson("/api/market/refresh", { method: "POST", body: JSON.stringify({ kind: "token" }) });
+      state.market = m;
+      renderGlobalBank();
+      if (m.error) {
+        showToast(m.error, 4500, "err");
+      } else {
+        showToast(
+          m.tokenGold > 0 ? `Ficha WoW actualizada: ${fmtGold(m.tokenGold)}` : "Configura tu API Blizzard para ver la Ficha.",
+          3000,
+          m.tokenGold > 0 ? "ok" : "err"
+        );
+      }
+    } catch (err) {
+      showToast(err.message, 4000, "err");
+    } finally {
+      state.tokenRefreshing = false;
+      renderKpis();
+    }
+  };
+
+  $("kpiTokenCard").addEventListener("click", refreshTokenAction);
+  $("kpiTokenCard").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      refreshTokenAction();
+    }
+  });
+
+  $("btnRefreshAh").addEventListener("click", async () => {
+    $("btnRefreshAh").disabled = true;
+    $("btnRefreshAh").textContent = "Descargando subasta...";
+    try {
+      const m = await apiJson("/api/market/refresh", { method: "POST", body: JSON.stringify({ kind: "all" }) });
+      state.market = m;
+      renderKpis();
+      renderGlobalBank();
+      const selC = (state.db.characters || {})[state.selectedKey];
+      if (selC) renderSubBank(selC);
+      if (m.error) {
+        showToast(m.error, 5000, "err");
+      } else {
+        showToast(`Subasta actualizada (${fmtInt(m.commoditiesCount)} commodities + ${m.realmsTracked} reinos).`, 3500, "ok");
+      }
+    } catch (err) {
+      showToast(`Error actualizando subasta: ${err.message}`, 4500, "err");
+    } finally {
+      $("btnRefreshAh").disabled = false;
+      $("btnRefreshAh").textContent = "↻ Actualizar Subasta (AH)";
+    }
+  });
+
+  $("btnSyncCharArmory").addEventListener("click", () => {
+    const cdata = (state.db.characters || {})[state.selectedKey];
+    if (!cdata) return;
+    const b = cdata.basic || {};
+    loadCharacterArmory(state.selectedKey, b.realm || "", b.name || "", true);
   });
 
   // Stage Controls
@@ -1971,6 +2464,10 @@ function bindEvents() {
         }),
       });
       closeSettingsModal();
+      state.armoryCache = {};
+      for (const [mk, mv] of Object.entries(state.mediaCache)) {
+        if (mv && !mv.has_render && !mv.has_avatar) delete state.mediaCache[mk];
+      }
       applyServerPayload(data);
       showToast("Configuración guardada y datos recargados.", 3500, "ok");
     } catch (err) {

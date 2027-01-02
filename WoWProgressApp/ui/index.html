@@ -40,7 +40,7 @@
 
       <div class="top-actions">
         <button class="btn" id="btnReload" title="Leer de nuevo WoWProgressTracker.lua">↻ Recargar .lua</button>
-        <button class="btn" id="btnSyncAll" title="Descargar fotos para todos los personajes">🖼 Fotos</button>
+        <button class="btn" id="btnSyncAll" title="Descargar fotos, equipo, ilvl y M+ de Blizzard para todos los personajes">⚡ Sync Fotos + Armory</button>
         <button class="btn btn-gold" id="btnSettings" title="Configurar ruta .lua y API de Blizzard">⚙ API / Config</button>
       </div>
     </header>
@@ -50,6 +50,11 @@
       <div class="kpi-card gold">
         <span class="kpi-label">Oro Total (Cuenta)</span>
         <strong class="kpi-val" id="kpiTotalGold">—</strong>
+      </div>
+      <div class="kpi-card clickable" id="kpiTokenCard" role="button" tabindex="0" title="Click para actualizar precio de la Ficha de WoW en vivo">
+        <span class="kpi-label">Ficha WoW (EU) ↻</span>
+        <strong class="kpi-val gold-text" id="kpiToken">—</strong>
+        <span class="muted" id="kpiTokenSub" style="font-size:10.5px;">—</span>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Banco Banda Guerrera</span>
@@ -131,8 +136,11 @@
                 <div class="hero-subtitle" id="heroSub">—</div>
               </div>
               <div class="hero-badges">
+                <span class="pill hidden" id="pillSpec">—</span>
+                <span class="pill hidden" id="pillMplus">—</span>
                 <span class="pill" id="pillFaction">—</span>
                 <span class="pill" id="pillWarMode">—</span>
+                <button class="mini-btn" id="btnSyncCharArmory" title="Actualizar perfil, equipo y M+ desde Blizzard API">↻ Armory</button>
               </div>
             </div>
 
@@ -170,13 +178,15 @@
 
         <!-- Character Sub-navigation -->
         <div class="subnav">
-          <button class="subtab active" data-sub="profs">Profesiones y Concentración</button>
+          <button class="subtab active" data-sub="gear">Equipo (Armory)</button>
+          <button class="subtab" data-sub="profs">Profesiones y Concentración</button>
           <button class="subtab" data-sub="reps">Reputaciones</button>
-          <button class="subtab" data-sub="quests">Misiones y Estancias</button>
+          <button class="subtab" data-sub="quests">Misiones, M+ y Estancias</button>
           <button class="subtab" data-sub="bank">Monedas y Banco</button>
         </div>
 
-        <div class="subpanel active" id="sub-profs"></div>
+        <div class="subpanel active" id="sub-gear"></div>
+        <div class="subpanel" id="sub-profs"></div>
         <div class="subpanel" id="sub-reps">
           <div class="subpanel-toolbar">
             <input type="text" id="repSearch" class="input" placeholder="Filtrar reputación (ej. Valarjar, Farondis, Hilos...)"/>
@@ -199,15 +209,28 @@
           <div id="goldBreakdown" class="gold-list"></div>
         </div>
         <div class="panel-box">
-          <div class="panel-header-row">
-            <h2 class="panel-title">Buscador Global de Bancos</h2>
-            <span class="muted" id="globalBankCount">0 objetos</span>
+          <div class="panel-header-row" style="margin-bottom:8px;">
+            <div>
+              <h2 class="panel-title" style="margin-bottom:2px;">Buscador Global de Bancos y Valoración AH</h2>
+              <span class="muted" id="globalBankCount">0 objetos</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="tag" id="ahMarketBadge">AH sin escanear</span>
+              <button class="btn btn-gold" id="btnRefreshAh" title="Descargar precios actuales de commodities y subasta de tus reinos">↻ Actualizar Subasta (AH)</button>
+            </div>
           </div>
+          <div class="market-summary-bar" id="banksNetWorthStrip"></div>
           <div class="field-row mb-12">
             <input type="text" id="globalBankSearch" class="input" placeholder="Buscar objeto en todos tus bancos y Banco de Banda Guerrera..." />
-            <select id="globalBankOwner" class="select" style="max-width:210px;">
+            <select id="globalBankOwner" class="select" style="max-width:190px;">
               <option value="all">Todos los bancos</option>
               <option value="warband">Solo Banda Guerrera</option>
+            </select>
+            <select id="globalBankSort" class="select" style="max-width:165px;">
+              <option value="ah_total">Valor AH ↓</option>
+              <option value="count">Cantidad ↓</option>
+              <option value="quality">Calidad ↓</option>
+              <option value="name">Nombre A-Z</option>
             </select>
           </div>
           <div id="globalBankTable" class="items-list"></div>
